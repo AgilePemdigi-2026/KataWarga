@@ -115,7 +115,7 @@ class Cluster(models.Model):
             dominan = 'FITUR'
         else:
             dominan = 'CAMPURAN'
-        return {'bug': bug, 'fitur': fitur, 'belum': belum, 'dominan': dominan,
+        return {'bug': bug, 'fitur': fitur, 'belum': belum, 'total': bug + fitur + belum, 'dominan': dominan,
                 'persen_bug': round(100 * bug / n) if n else 0}
 
 

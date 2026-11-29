@@ -158,3 +158,16 @@ class TestApiDanUi(Dasar):
         self.assertEqual(self.client.get(reverse('extraction:pipeline') + '?jenis=ngawur').status_code, 200)
         self.assertEqual(self.client.get(reverse('extraction:cluster_detail', args=[self.c_campur.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('extraction:validasi_list')).status_code, 200)
+
+
+class TestClusterTanpaAnggota(Dasar):
+    def test_cluster_tanpa_anggota_ditandai_dan_filter_kosong_informatif(self):
+        c = Cluster.objects.create(nama_topik='Dummy', jumlah_anggota=150)
+        self.assertEqual(c.ringkasan_jenis()['total'], 0)
+        user = User.objects.create_user(username='an2', email='an2@x.id', password='p',
+                                        role=User.RolePengguna.ANALYST)
+        self.client.force_login(user)
+        self.assertContains(self.client.get(reverse('extraction:cluster_list')), 'Tanpa anggota')
+        r = self.client.get(reverse('extraction:cluster_list') + '?jenis=BUG')
+        self.assertContains(r, 'Tidak ada cluster dengan jenis ini')
+        self.assertContains(r, 'klasifikasi_jenis')
