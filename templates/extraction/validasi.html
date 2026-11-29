@@ -85,6 +85,7 @@
                             <span class="kw-help" style="margin:0">{{ u.tanggal_ulasan }}</span>
                         </div>
                         <div class="kw-evidence-review__badges">
+                            {% include 'extraction/partials/_jenis_badge.html' with h=h %}
                             <span class="kw-badge kw-badge--neutral">Keyakinan {{ h.skor_confidence|floatformat:2 }}</span>
                             <span class="kw-badge {% if h.status_validasi == 'TERVALIDASI' %}kw-badge--success{% elif h.status_validasi == 'DIHAPUS' %}kw-badge--danger{% else %}kw-badge--warning{% endif %}">
                                 {{ h.get_status_validasi_display }}

@@ -43,12 +43,21 @@
                 {% endfor %}
             </select>
         </div>
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="jenis">Jenis kebutuhan</label>
+            <select class="kw-select" id="jenis" name="jenis" data-auto-submit>
+                <option value="">Bug &amp; Fitur</option>
+                {% for code, label in jenis_choices %}
+                <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
         <div class="kw-inline">
             <button class="kw-btn kw-btn--secondary kw-btn--sm" type="submit">
                 <svg aria-hidden="true"><use href="#icon-filter"></use></svg>
                 Terapkan
             </button>
-            {% if selected_status %}
+            {% if selected_status or selected_jenis %}
             <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset</a>
             {% endif %}
         </div>
@@ -71,6 +80,7 @@
                             <svg aria-hidden="true"><use href="#icon-chart"></use></svg>
                             Skor {{ cluster.skor_signifikansi }}
                         </span>
+                        {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}
                     </div>
                 </div>
                 <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
@@ -159,13 +169,13 @@
         <p class="kw-help" style="margin:0">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
         <div class="kw-inline">
             {% if page_obj.has_previous %}
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}">
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}">
                 <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
                 Sebelumnya
             </a>
             {% endif %}
             {% if page_obj.has_next %}
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}">
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}">
                 Berikutnya
                 <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
             </a>

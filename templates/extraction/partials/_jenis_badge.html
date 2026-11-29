@@ -1,0 +1,2 @@
+{% comment %}Badge jenis kebutuhan satu hasil ekstraksi. Pakai: {% include 'extraction/partials/_jenis_badge.html' with h=h %}{% endcomment %}
+{% if h.jenis_kebutuhan == 'BUG' %}<span class="kw-badge kw-badge--danger" title="Pelaporan bug">Bug</span>{% elif h.jenis_kebutuhan == 'FITUR' %}<span class="kw-badge kw-badge--info" title="Request fitur">Fitur</span>{% else %}<span class="kw-badge kw-badge--neutral" title="Belum diklasifikasi">Jenis ?</span>{% endif %}

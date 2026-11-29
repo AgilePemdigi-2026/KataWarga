@@ -49,3 +49,55 @@ Autentikasi sesi Django; POST wajib `X-CSRFToken` dan body JSON. Peran: RE dan A
 
 Paginasi: `?halaman=&ukuran=` (maks. 100); metadata di `meta`. Kode galat: `tidak_login` 401, `akses_ditolak` 403,
 `tidak_ditemukan` 404, `metode_tidak_diizinkan` 405, `permintaan_tidak_valid` 400, `status_tidak_valid` 409.
+
+## 5. Evaluasi AI (bagian F)
+Tidak ada penulisan ke basis data; semua hasil di `data/evaluasi/`.
+
+**Alur**
+1. `python manage.py catat_devset` — catat ulasan yang dipakai menyetel prompt (dikecualikan dari evaluasi).
+2. `python manage.py siapkan_anotasi --per-aplikasi 50 --seed 42` — sampel 50 ulasan LOLOS per aplikasi di luar dev set
+   → `data/anotasi/sampel_anotasi.csv` (opsi `--strata-bintang seimbang`). Dua anotator menyalin file ini dan mengisi
+   `ada_kebutuhan` (ya/tidak), `who`, `what`, `why`; ulasan dengan beberapa kebutuhan memakai baris tambahan dengan
+   `review_id` sama. WHY dikosongkan bila tidak tersurat di ulasan.
+3. `python manage.py bandingkan_anotasi --a anotator_a.csv --b anotator_b.csv` — kappa Cohen (ada/tidak ada kebutuhan),
+   kesepakatan WHAT, dan `data/anotasi/selisih_adjudikasi.csv` untuk adjudikator (isi kolom `putusan_*`).
+4. Gabungkan keputusan menjadi satu CSV gold (kolom `review_id, aplikasi, isi_ulasan, ada_kebutuhan, who, what, why`).
+5. `python manage.py evaluasi_ekstraksi --anotasi gold.csv --ekstraktor gemini --ekstraktor kampus --ekstraktor aturan`
+   — menjalankan tiap ekstraktor pada ulasan gold, menyimpan prediksi (`data/evaluasi/prediksi/`), menulis
+   `ringkasan.json` dan `ringkasan.md` (P/R/F1 WHO/WHAT/WHY, deteksi kebutuhan, tingkat WHY dikarang, per aplikasi).
+   Nilai ulang tanpa LLM: tambahkan `--pakai-prediksi`. Kecocokan semantik: `--semantik gemini|kampus` (memakai kuota
+   embedding, hanya teks unik).
+
+**Aturan penilaian** (`extraction/services/evaluasi.py`): objek prediksi dan gold dipasangkan satu-satu per ulasan menurut
+kemiripan WHAT; cocok bila F1 token >= 0,5 atau (dengan embedding) cosine >= 0,7 seperti artikel acuan. Presisi =
+TP / nilai prediksi tak kosong, recall = TP / nilai gold tak kosong (micro). Pasangan tanpa kecocokan = FP dan FN.
+Karena F1 token 0,5 lebih longgar daripada kecocokan token artikel, laporkan hasil dengan dan tanpa `--semantik`.
+Evaluasi kualitas clustering memakai silhouette dan ukuran cluster dari `cluster_reviews --sweep`.
+
+### 5.x Mengimpor file anotasi anotator (`impor_anotasi`)
+
+File anotasi yang berformat bebas (kolom `Relevance;WHO;WHAT;WHY;EVIDENCE;User Story;isi_ulasan`, atau versi
+koma dengan `review_id`) diubah ke format baku sebelum dibandingkan/dievaluasi. File tanpa `review_id` dicocokkan
+lewat `isi_ulasan` ke file acuan **dari aplikasi yang sama** (satu `--acuan` per aplikasi; ulasan kembar dicocokkan
+berurutan). Baris `Relevance` kosong dianggap belum dianotasi. WHO "User"/"user"/"pengguna X" dianggap sama.
+
+    python manage.py impor_anotasi --file mentah/m-pajak_baari.csv --acuan mentah/id_go_pajak_djp_Sakha.csv --keluar data/anotasi/baari_1.csv
+
+## 6. Jenis kebutuhan: bug atau fitur
+
+Setiap hasil ekstraksi diberi `jenis_kebutuhan`: `BUG` (pelaporan bug) atau `FITUR` (request fitur). Penentuannya
+oleh LLM pada langkah terpisah, sehingga prompt ekstraksi v5 tidak berubah (versi prompt klasifikasi: `j1`).
+
+- Batasan: BUG = fungsi yang seharusnya ada gagal/error/macet/lambat/hasil salah. FITUR = sesuatu yang belum
+  ada atau perubahan alur/aturan/desain yang diminta. Keluhan "susah/ribet" tanpa kegagalan teknis dihitung FITUR.
+- Perintah: `python manage.py klasifikasi_jenis [--limit N] [--batch 30] [--provider kampus] [--ulangi] [--dry-run]`.
+  Idempoten (hanya yang berlabel kosong), tahan gagal per kelompok, berhenti rapi saat kuota habis.
+  Tombol "Jalankan Pipeline" di UI memanggilnya otomatis setelah ekstraksi dan sebelum clustering.
+- Cluster: `ringkasan_jenis()` = jumlah bug/fitur/belum + `dominan` (BUG/FITUR bila >= 70% dari yang berlabel,
+  selain itu CAMPURAN). Clustering sendiri tidak berubah (tetap berdasarkan kemiripan WHAT).
+- UI: badge jenis pada tiap ekstraksi (pipeline, detail cluster, validasi), komposisi pada tiap cluster, dan filter
+  "Jenis kebutuhan" (Bug & Fitur / Pelaporan Bug / Request Fitur) di halaman pipeline dan clustering.
+  Filter cluster memakai aturan "mengandung": cluster campuran muncul di kedua filter.
+- API: `jenis` pada ekstraksi (BUG/FITUR/null) dan cluster ({bug, fitur, belum, dominan, persen_bug});
+  `?jenis=BUG|FITUR` pada `/api/v1/ekstraksi/` dan `/api/v1/cluster/`; hitungan di `/api/v1/ringkasan/`.
+- Evaluasi: tambahkan kolom `jenis` (bug/fitur) pada anotasi bila ingin melaporkan akurasinya.

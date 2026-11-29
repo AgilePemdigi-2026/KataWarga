@@ -66,12 +66,17 @@ def pipeline_view(request):
 
     selected_app = request.GET.get('aplikasi', '').strip()
     selected_status = request.GET.get('status', '').strip()
+    selected_jenis = request.GET.get('jenis', '').strip().upper()
     query = request.GET.get('q', '').strip()
 
     if selected_app:
         ulasan_qs = ulasan_qs.filter(aplikasi__package_name=selected_app)
     if selected_status in dict(Ulasan.StatusFilter.choices):
         ulasan_qs = ulasan_qs.filter(status_filter=selected_status)
+    if selected_jenis in dict(HasilEkstraksi.JenisKebutuhan.choices):
+        ulasan_qs = ulasan_qs.filter(hasil_ekstraksi_set__jenis_kebutuhan=selected_jenis).distinct()
+    else:
+        selected_jenis = ''
     if query:
         ulasan_qs = ulasan_qs.filter(isi_ulasan__icontains=query)
 
@@ -91,6 +96,8 @@ def pipeline_view(request):
         'stats': _pipeline_stats(),
         'selected_app': selected_app,
         'selected_status': selected_status,
+        'selected_jenis': selected_jenis,
+        'jenis_choices': HasilEkstraksi.JenisKebutuhan.choices,
         'query': query,
         'status_choices': Ulasan.StatusFilter.choices,
         'can_run': acting_role == User.RolePengguna.REQUIREMENTS_ENGINEER,
@@ -110,6 +117,10 @@ def run_pipeline_view(request):
 
     try:
         call_command('extract_reviews')
+        try:
+            call_command('klasifikasi_jenis')  # gagal di sini tidak boleh menggagalkan clustering
+        except Exception:  # noqa: BLE001
+            messages.warning(request, 'Klasifikasi jenis (bug/fitur) belum selesai; dapat dijalankan ulang nanti.')
         call_command('cluster_reviews')
     except CommandError as exc:
         messages.error(request, f'Proses ekstraksi gagal: {exc}')
@@ -128,6 +139,7 @@ def run_pipeline_view(request):
 def cluster_list_view(request):
     """Daftar cluster untuk pemantauan RE/Analyst."""
     status = request.GET.get('status', '').strip()
+    jenis = request.GET.get('jenis', '').strip().upper()
     clusters_qs = (
         Cluster.objects
         .prefetch_related('anggota_set__hasil_ekstraksi__ulasan__aplikasi')
@@ -135,6 +147,16 @@ def cluster_list_view(request):
     )
     if status in dict(Cluster.StatusCluster.choices):
         clusters_qs = clusters_qs.filter(status_cluster=status)
+    if jenis in dict(HasilEkstraksi.JenisKebutuhan.choices):
+        # "mengandung": cluster campuran muncul di kedua filter, supaya tidak ada kebutuhan yang tersembunyi.
+        # Satu filter() = satu join yang sama, jadi anggota DIHAPUS tidak ikut dihitung.
+        clusters_qs = clusters_qs.filter(
+            anggota_set__hasil_ekstraksi__jenis_kebutuhan=jenis,
+            anggota_set__hasil_ekstraksi__status_validasi__in=[
+                HasilEkstraksi.StatusValidasi.MENUNGGU_VALIDASI, HasilEkstraksi.StatusValidasi.TERVALIDASI],
+        ).distinct()
+    else:
+        jenis = ''
 
     paginator = Paginator(clusters_qs, 20)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -143,6 +165,8 @@ def cluster_list_view(request):
         'page_obj': page_obj,
         'status_choices': Cluster.StatusCluster.choices,
         'selected_status': status,
+        'selected_jenis': jenis,
+        'jenis_choices': HasilEkstraksi.JenisKebutuhan.choices,
     })
 
 

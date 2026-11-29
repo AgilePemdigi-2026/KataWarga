@@ -45,9 +45,9 @@ def _normalisasi(matriks):
 
 
 class GeminiEmbedder(Embedder):
-    def __init__(self, client=None, model=None, dimensi=None, batch=None):
+    def __init__(self, client=None, model=None, dimensi=None, batch=None, provider=None):
         from extraction.services.llm import get_llm_client
-        provider = settings.EMBED_PROVIDER  # didefinisikan di base.py; sengaja tanpa default agar salah ketik terlihat
+        provider = provider or settings.EMBED_PROVIDER  # didefinisikan di base.py; sengaja tanpa default agar salah ketik terlihat
         self.client = client or get_llm_client(provider=provider)
         if provider == 'kampus':
             default_model = settings.LLM_KAMPUS.get('embedding_model', '')

@@ -1,4 +1,6 @@
 """Model HasilEkstraksi, Cluster, ClusterAnggota (§5)."""
+from collections import Counter
+
 from django.conf import settings
 from django.db import models
 
@@ -8,6 +10,10 @@ class HasilEkstraksi(models.Model):
         MENUNGGU_VALIDASI = 'MENUNGGU_VALIDASI', 'Menunggu Validasi'
         TERVALIDASI = 'TERVALIDASI', 'Tervalidasi'
         DIHAPUS = 'DIHAPUS', 'Dihapus'
+
+    class JenisKebutuhan(models.TextChoices):
+        BUG = 'BUG', 'Pelaporan Bug'
+        FITUR = 'FITUR', 'Request Fitur'
 
     ulasan = models.ForeignKey('reviews.Ulasan', on_delete=models.CASCADE, related_name='hasil_ekstraksi_set')
     teks_who = models.CharField(max_length=100, blank=True, default='')
@@ -19,6 +25,10 @@ class HasilEkstraksi(models.Model):
     evidence = models.TextField(blank=True, default='')            # kutipan dari ulasan yang mendukung
     evidence_why = models.TextField(blank=True, default='')        # kutipan yang menjadi dasar WHY (kosong bila WHY kosong)
     sentimen = models.CharField(max_length=20, blank=True, default='')
+    # Jenis kebutuhan (bug / fitur), diisi langkah klasifikasi LLM terpisah (perintah klasifikasi_jenis).
+    # Kosong = belum diklasifikasi.
+    jenis_kebutuhan = models.CharField(max_length=10, choices=JenisKebutuhan.choices, blank=True, default='',
+                                       db_index=True)
     nama_ekstraktor = models.CharField(max_length=30, blank=True, default='')
     model_llm = models.CharField(max_length=60, blank=True, default='')
     versi_prompt = models.CharField(max_length=20, blank=True, default='')
@@ -85,6 +95,28 @@ class Cluster(models.Model):
 
     def __str__(self):
         return f"Cluster: {self.nama_topik}"
+
+    def ringkasan_jenis(self):
+        """
+        Komposisi jenis kebutuhan anggota (yang tidak DIHAPUS). `dominan` = BUG/FITUR bila salah satunya
+        >= 70% dari anggota yang sudah diklasifikasi, selain itu CAMPURAN; kosong bila belum ada yang diklasifikasi.
+        Memakai prefetch `anggota_set__hasil_ekstraksi` bila tersedia (tanpa query tambahan).
+        """
+        hitung = Counter(
+            ca.hasil_ekstraksi.jenis_kebutuhan for ca in self.anggota_set.all()
+            if ca.hasil_ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS)
+        bug, fitur, belum = hitung['BUG'], hitung['FITUR'], hitung['']
+        n = bug + fitur
+        if not n:
+            dominan = ''
+        elif bug / n >= 0.7:
+            dominan = 'BUG'
+        elif fitur / n >= 0.7:
+            dominan = 'FITUR'
+        else:
+            dominan = 'CAMPURAN'
+        return {'bug': bug, 'fitur': fitur, 'belum': belum, 'dominan': dominan,
+                'persen_bug': round(100 * bug / n) if n else 0}
 
 
 class ClusterAnggota(models.Model):

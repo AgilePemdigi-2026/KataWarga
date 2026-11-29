@@ -1,0 +1,10 @@
+{% comment %}Komposisi jenis anggota satu cluster. Pakai: {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}{% endcomment %}
+{% with j=cluster.ringkasan_jenis %}
+<span class="kw-chip" title="Komposisi jenis kebutuhan anggota cluster">
+    {% if j.dominan == 'BUG' %}<span class="kw-badge kw-badge--danger">Dominan bug</span>
+    {% elif j.dominan == 'FITUR' %}<span class="kw-badge kw-badge--info">Dominan fitur</span>
+    {% elif j.dominan == 'CAMPURAN' %}<span class="kw-badge kw-badge--warning">Campuran</span>
+    {% else %}<span class="kw-badge kw-badge--neutral">Jenis belum ada</span>{% endif %}
+    {% if j.bug or j.fitur %}<span class="kw-text-xs">{{ j.bug }} bug · {{ j.fitur }} fitur{% if j.belum %} · {{ j.belum }} belum{% endif %}</span>{% endif %}
+</span>
+{% endwith %}
