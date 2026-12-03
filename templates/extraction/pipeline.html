@@ -27,6 +27,7 @@
                 <svg aria-hidden="true"><use href="#icon-upload"></use></svg>
                 Impor CSV
             </a>
+            <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:bandingkan_model' %}">Bandingkan Model</a>
             <form method="post" action="{% url 'extraction:run_pipeline' %}" id="pipeline-run-form" data-pipeline-form>
                 {% csrf_token %}
                 <button type="submit" class="kw-btn kw-btn--primary" id="btn-run-pipeline">

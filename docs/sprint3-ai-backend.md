@@ -101,3 +101,26 @@ oleh LLM pada langkah terpisah, sehingga prompt ekstraksi v5 tidak berubah (vers
 - API: `jenis` pada ekstraksi (BUG/FITUR/null) dan cluster ({bug, fitur, belum, dominan, persen_bug});
   `?jenis=BUG|FITUR` pada `/api/v1/ekstraksi/` dan `/api/v1/cluster/`; hitungan di `/api/v1/ringkasan/`.
 - Evaluasi: tambahkan kolom `jenis` (bug/fitur) pada anotasi bila ingin melaporkan akurasinya.
+
+## 7. Menyambungkan LLM kampus (server Aorus) dan membandingkan model
+
+Sumber: `docs/server-aorus.md` di repo dosen. Ringkas: Ollama (OpenAI-compatible) di VM `ai-server`, IP statis
+`192.168.88.217`, port `11434`, **hanya terjangkau dari aplikasi yang di-deploy di Coolify server tersebut**
+(tidak dari laptop/internet). Model default yang disarankan `gemma4:12b`; alternatif `qwen3.5:9b`. Belum ada
+model embedding, jadi `EMBED_PROVIDER` tetap `gemini`. Hindari batch ribuan request tanpa koordinasi dosen.
+
+Environment variable di Coolify (nilai diset dosen/admin):
+
+    LLM_BASE_URL=http://192.168.88.217:11434/v1
+    LLM_API_KEY=ollama
+    LLM_MODEL=gemma4:12b
+    LLM_TIMEOUT=120
+    LLM_BATCH=5
+
+Pengujian dan perbandingan:
+
+- `python manage.py llm_check --provider semua --daftar-model` (Coolify terminal): uji koneksi, daftar model, waktu respons.
+- UI: Extraction Pipeline -> **Bandingkan Model** (khusus RE). Menjalankan Gemini dan kampus pada <= 8 ulasan acak
+  yang sama (seed dapat diulang), hasil berdampingan, **tidak disimpan** ke basis data/cluster/validasi.
+- Evaluasi resmi (P/R/F1): `evaluasi_ekstraksi --anotasi ... --ekstraktor gemini --ekstraktor kampus`, dijalankan
+  dari dalam server karena endpoint kampus tidak terjangkau dari luar. Berkas anotasi harus ada di container.
