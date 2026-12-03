@@ -171,3 +171,19 @@ class TestClusterTanpaAnggota(Dasar):
         r = self.client.get(reverse('extraction:cluster_list') + '?jenis=BUG')
         self.assertContains(r, 'Tidak ada cluster dengan jenis ini')
         self.assertContains(r, 'klasifikasi_jenis')
+
+
+class TestUrutanDanUkuranCluster(Dasar):
+    def test_cluster_terbesar_dulu_dan_filter_ukuran(self):
+        kecil = self.klaster('a')
+        besar = self.klaster('b', 'c')
+        user = User.objects.create_user(username='an3', email='an3@x.id', password='p',
+                                        role=User.RolePengguna.ANALYST)
+        self.client.force_login(user)
+        urut = [c.pk for c in self.client.get(reverse('extraction:cluster_list')).context['page_obj']]
+        self.assertEqual(urut, [besar.pk, kecil.pk])
+        r = self.client.get(reverse('extraction:cluster_list') + '?ukuran=2')
+        self.assertEqual([c.pk for c in r.context['page_obj']], [besar.pk])
+        self.assertEqual(r.context['selected_ukuran'], '2')
+        r = self.client.get(reverse('extraction:cluster_list') + '?ukuran=abc')
+        self.assertEqual(r.context['selected_ukuran'], '')

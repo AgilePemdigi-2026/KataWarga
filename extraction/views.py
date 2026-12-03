@@ -90,7 +90,7 @@ def pipeline_view(request):
     clusters = (
         Cluster.objects
         .prefetch_related('anggota_set__hasil_ekstraksi__ulasan__aplikasi')
-        .order_by('-tanggal_dibuat')[:8]
+        .order_by('-jumlah_anggota', '-id')[:8]
     )
 
     return render(request, 'extraction/pipeline.html', {
@@ -147,10 +147,15 @@ def cluster_list_view(request):
     clusters_qs = (
         Cluster.objects
         .prefetch_related('anggota_set__hasil_ekstraksi__ulasan__aplikasi')
-        .order_by('-tanggal_dibuat')
+        .order_by('-jumlah_anggota', '-id')  # cluster terbesar dulu; cluster 1 anggota di halaman belakang
     )
     if status in dict(Cluster.StatusCluster.choices):
         clusters_qs = clusters_qs.filter(status_cluster=status)
+    ukuran = request.GET.get('ukuran', '').strip()
+    if ukuran in ('2', '5', '10'):
+        clusters_qs = clusters_qs.filter(jumlah_anggota__gte=int(ukuran))
+    else:
+        ukuran = ''
     if jenis in dict(HasilEkstraksi.JenisKebutuhan.choices):
         # "mengandung": cluster campuran muncul di kedua filter, supaya tidak ada kebutuhan yang tersembunyi.
         # Satu filter() = satu join yang sama, jadi anggota DIHAPUS tidak ikut dihitung.
@@ -170,6 +175,7 @@ def cluster_list_view(request):
         'status_choices': Cluster.StatusCluster.choices,
         'selected_status': status,
         'selected_jenis': jenis,
+        'selected_ukuran': ukuran,
         'jenis_choices': HasilEkstraksi.JenisKebutuhan.choices,
     })
 
