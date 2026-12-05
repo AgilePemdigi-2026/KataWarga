@@ -1,6 +1,6 @@
 """
-Klasifikasi jenis kebutuhan (Sprint 3): tiap hasil ekstraksi diberi label BUG (pelaporan bug) atau FITUR
-(request fitur) oleh LLM. Langkah terpisah dari ekstraksi, sehingga prompt ekstraksi (v5) tidak berubah.
+Klasifikasi jenis kebutuhan (Sprint 3): tiap hasil ekstraksi diberi label BUG (pelaporan bug), FITUR
+(request fitur), atau LAINNYA (pujian / permintaan terlalu umum) oleh LLM. Langkah terpisah dari ekstraksi, sehingga prompt ekstraksi (v5) tidak berubah.
 
 Idempoten: hanya baris dengan jenis kosong yang diproses (kecuali ulang=True). Gagal pada satu kelompok
 tidak menghentikan kelompok lain; barisnya tetap kosong dan dicoba lagi pada pemanggilan berikutnya.
@@ -14,7 +14,7 @@ from extraction.services.llm.pii import samarkan_pii
 
 logger = logging.getLogger('extraction.pipeline')
 
-VERSI_PROMPT_JENIS = 'j1'
+VERSI_PROMPT_JENIS = 'j2'
 
 SYSTEM_INSTRUCTION = """\
 Kamu adalah analis kebutuhan perangkat lunak. Untuk tiap kebutuhan pengguna (hasil ekstraksi dari ulasan \
@@ -27,11 +27,17 @@ logout sendiri.
 - "fitur": request fitur atau perubahan. Sesuatu yang BELUM ADA, atau perubahan alur, aturan, atau desain yang \
 diminta. Contoh: tombol lupa PIN tidak ada, login tanpa dialihkan ke browser, pendaftaran tanpa harus datang \
 ke kantor, tambah dokumen buku nikah, bisa menyimpan KTP ke galeri, dukungan HP lama, penjelasan fitur.
+- "lainnya": BUKAN kebutuhan yang spesifik. Pujian, ucapan terima kasih, harapan umum, atau permintaan yang \
+terlalu umum sehingga tidak menyebut masalah atau kemampuan tertentu. Contoh: "bagus semoga bermanfaat", \
+"bisa membantu, terima kasih", "tolong diperbaiki secepatnya", "diperbaiki lagi aplikasinya", \
+"mempermudah mengetahui identitas".
 
 Pedoman: tentukan dari kebutuhan (what) dan kutipan ulasan, bukan dari nada ulasan. Ada gejala kegagalan \
 teknis -> "bug". Meminta kemampuan atau proses baru, atau menyebut sesuatu tidak tersedia -> "fitur". \
 Keluhan "susah" atau "ribet" tanpa kegagalan teknis yang disebut -> "fitur" (perubahan alur). \
-Selalu pilih salah satu; jangan menebak lebih jauh dari isi.
+Bila kebutuhan hanya berisi pujian atau permintaan perbaikan tanpa menyebut apa yang bermasalah atau \
+diinginkan -> "lainnya". Jangan memakai "lainnya" bila ada gejala atau permintaan yang jelas, walau singkat \
+(mis. "error terus saat login" tetap "bug"). Selalu pilih salah satu; jangan menebak lebih jauh dari isi.
 Kembalikan satu objek per id yang diberikan, dengan id persis seperti input."""
 
 SKEMA_JSON = {
@@ -41,7 +47,7 @@ SKEMA_JSON = {
             'type': 'array',
             'items': {
                 'type': 'object',
-                'properties': {'id': {'type': 'string'}, 'jenis': {'type': 'string', 'enum': ['bug', 'fitur']}},
+                'properties': {'id': {'type': 'string'}, 'jenis': {'type': 'string', 'enum': ['bug', 'fitur', 'lainnya']}},
                 'required': ['id', 'jenis'],
             },
         },
@@ -55,6 +61,7 @@ class RingkasanJenis:
     diproses: int = 0
     bug: int = 0
     fitur: int = 0
+    lainnya: int = 0
     gagal: int = 0      # baris yang tetap kosong (kelompok gagal, atau LLM tidak menjawab id itu)
     berhenti_kuota: bool = False
 
@@ -68,7 +75,7 @@ def susun_prompt(item):
 
 
 def klasifikasi_kelompok(client, item):
-    """Kembalikan dict id -> 'BUG'/'FITUR' untuk jawaban yang valid (id tak dikenal atau nilai aneh diabaikan)."""
+    """Kembalikan dict id -> 'BUG'/'FITUR'/'LAINNYA' untuk jawaban yang valid (id tak dikenal atau nilai aneh diabaikan)."""
     data = client.generate_json(susun_prompt(item), SKEMA_JSON, system_instruction=SYSTEM_INSTRUCTION)
     daftar = data.get('hasil') if isinstance(data, dict) else None
     if not isinstance(daftar, list):
@@ -79,7 +86,7 @@ def klasifikasi_kelompok(client, item):
         if not isinstance(o, dict):
             continue
         rid, jenis = str(o.get('id')), str(o.get('jenis', '')).strip().lower()
-        if rid in dikenal and jenis in ('bug', 'fitur'):
+        if rid in dikenal and jenis in ('bug', 'fitur', 'lainnya'):
             keluar[rid] = jenis.upper()
     return keluar
 
@@ -121,6 +128,8 @@ def isi_jenis(client=None, *, provider=None, batas=None, batch=30, ulang=False, 
             h.save(update_fields=['jenis_kebutuhan'])
             if jenis == 'BUG':
                 ringkas.bug += 1
-            else:
+            elif jenis == 'FITUR':
                 ringkas.fitur += 1
+            else:
+                ringkas.lainnya += 1
     return ringkas

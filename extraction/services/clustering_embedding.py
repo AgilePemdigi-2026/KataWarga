@@ -129,7 +129,18 @@ class HasilClusteringEmbedding:
 
 def _default_queryset():
     return HasilEkstraksi.objects.filter(cluster_set__isnull=True).exclude(
-        status_validasi=HasilEkstraksi.StatusValidasi.DIHAPUS).exclude(teks_what='').order_by('id')
+        status_validasi=HasilEkstraksi.StatusValidasi.DIHAPUS).exclude(teks_what='').exclude(
+        jenis_kebutuhan=HasilEkstraksi.JenisKebutuhan.LAINNYA).order_by('id')  # LAINNYA = bukan kebutuhan spesifik
+
+
+def _queryset_bangun_ulang():
+    """Populasi untuk pengelompokan ulang: semua hasil aktif kecuali yang sudah masuk cluster yang disentuh analis."""
+    return HasilEkstraksi.objects.exclude(
+        status_validasi=HasilEkstraksi.StatusValidasi.DIHAPUS).exclude(teks_what='').exclude(
+        jenis_kebutuhan=HasilEkstraksi.JenisKebutuhan.LAINNYA).exclude(
+        cluster_set__cluster__status_cluster__in=[
+            s for s, _ in Cluster.StatusCluster.choices
+            if s != Cluster.StatusCluster.MENUNGGU_VALIDASI]).order_by('id')
 
 
 def _kunci_teks(teks):
@@ -205,7 +216,9 @@ def _matriks(items, pusat=None):
 def sweep(ambang_list, queryset=None, embedder=None, pusat=None):
     """Untuk tiap ambang: jumlah cluster, singleton, ukuran terbesar, silhouette. Tidak menyimpan cluster."""
     embedder = embedder or GeminiEmbedder()
-    items = list(queryset if queryset is not None else _default_queryset())
+    # Tanpa queryset: seluruh populasi yang akan dikelompokkan ulang. Memakai _default_queryset() di sini
+    # membuat sweep kosong begitu semua hasil sudah ber-cluster.
+    items = list(queryset if queryset is not None else _queryset_bangun_ulang().distinct())
     if not items:
         return []
     pastikan_embedding(items, embedder)
@@ -239,11 +252,7 @@ def kelompokkan_embedding(queryset=None, distance_threshold=None, dry_run=False,
     if queryset is None:
         qs = _default_queryset()
         if bangun_ulang and dry_run:  # simulasi: anggap cluster menunggu validasi sudah dilepas
-            qs = HasilEkstraksi.objects.exclude(
-                status_validasi=HasilEkstraksi.StatusValidasi.DIHAPUS).exclude(teks_what='').exclude(
-                cluster_set__cluster__status_cluster__in=[
-                    s for s, _ in Cluster.StatusCluster.choices
-                    if s != Cluster.StatusCluster.MENUNGGU_VALIDASI]).order_by('id')
+            qs = _queryset_bangun_ulang()
         items = list(qs.distinct())
     else:
         items = list(queryset)

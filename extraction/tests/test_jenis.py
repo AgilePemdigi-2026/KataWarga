@@ -56,7 +56,7 @@ class TestLayananJenis(Dasar):
         self.assertEqual(k.panggilan, 1)
 
     def test_jawaban_tidak_valid_diabaikan_dan_tetap_kosong(self):
-        k = KlienPalsu(jawab=lambda p: {'hasil': [{'id': str(self.h['a'].pk), 'jenis': 'lainnya'},
+        k = KlienPalsu(jawab=lambda p: {'hasil': [{'id': str(self.h['a'].pk), 'jenis': 'ngawur'},
                                                   {'id': '99999', 'jenis': 'bug'}]})
         r = jenis.isi_jenis(k)
         self.assertEqual((r.bug, r.fitur, r.gagal), (0, 0, 3))
@@ -142,7 +142,7 @@ class TestApiDanUi(Dasar):
 
     def test_api_ringkasan_menghitung_jenis(self):
         d = self.client.get(reverse('extraction:api_ringkasan')).json()['data']
-        self.assertEqual(d['jenis_kebutuhan'], {'BUG': 2, 'FITUR': 1, 'BELUM': 0})
+        self.assertEqual(d['jenis_kebutuhan'], {'BUG': 2, 'FITUR': 1, 'LAINNYA': 0, 'BELUM': 0})
 
     def test_ui_cluster_list_filter_dan_badge(self):
         r = self.client.get(reverse('extraction:cluster_list') + '?jenis=FITUR')
@@ -187,3 +187,35 @@ class TestUrutanDanUkuranCluster(Dasar):
         self.assertEqual(r.context['selected_ukuran'], '2')
         r = self.client.get(reverse('extraction:cluster_list') + '?ukuran=abc')
         self.assertEqual(r.context['selected_ukuran'], '')
+
+
+class TestLainnya(Dasar):
+    def test_lainnya_diterima_dan_dihitung(self):
+        def jawab(prompt):
+            return {'hasil': [{'id': str(self.h['a'].pk), 'jenis': 'lainnya'},
+                              {'id': str(self.h['b'].pk), 'jenis': 'fitur'},
+                              {'id': str(self.h['c'].pk), 'jenis': 'bug'}]}
+        r = jenis.isi_jenis(KlienPalsu(jawab=jawab))
+        self.assertEqual((r.bug, r.fitur, r.lainnya, r.gagal), (1, 1, 1, 0))
+        self.assertEqual(HasilEkstraksi.objects.get(pk=self.h['a'].pk).jenis_kebutuhan, 'LAINNYA')
+        self.assertIn('lainnya', jenis.SKEMA_JSON['properties']['hasil']['items']['properties']['jenis']['enum'])
+
+    def test_ringkasan_cluster_memisahkan_lainnya_dari_dominan(self):
+        HasilEkstraksi.objects.filter(pk=self.h['c'].pk).update(jenis_kebutuhan='LAINNYA')
+        HasilEkstraksi.objects.filter(pk=self.h['a'].pk).update(jenis_kebutuhan='BUG')
+        j = self.klaster('a', 'c').ringkasan_jenis()
+        self.assertEqual((j['bug'], j['lainnya'], j['dominan'], j['total']), (1, 1, 'BUG', 2))
+
+    def test_api_dan_ui_filter(self):
+        HasilEkstraksi.objects.filter(pk=self.h['c'].pk).update(jenis_kebutuhan='LAINNYA')
+        user = User.objects.create_user(username='an3', email='an3@x.id', password='p',
+                                        role=User.RolePengguna.ANALYST)
+        self.client.force_login(user)
+        d = self.client.get('/api/v1/ekstraksi/?jenis=LAINNYA').json()
+        self.assertEqual({e['jenis'] for e in d['data']}, {'LAINNYA'})
+        r = self.client.get(reverse('extraction:pipeline') + '?jenis=LAINNYA')
+        self.assertEqual({u.pk for u in r.context['page_obj']}, {self.h['c'].ulasan_id})
+        self.assertContains(r, 'Umum')
+        # filter cluster hanya menawarkan Bug dan Fitur
+        self.assertEqual([k for k, _ in self.client.get(reverse('extraction:cluster_list')).context['jenis_choices']],
+                         ['BUG', 'FITUR'])

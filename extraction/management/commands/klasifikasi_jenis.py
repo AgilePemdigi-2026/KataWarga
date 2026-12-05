@@ -1,5 +1,5 @@
 """
-Mengklasifikasikan hasil ekstraksi menjadi BUG (pelaporan bug) atau FITUR (request fitur) dengan LLM.
+Mengklasifikasikan hasil ekstraksi menjadi BUG (pelaporan bug), FITUR (request fitur), atau LAINNYA (pujian/permintaan umum) dengan LLM.
 
     python manage.py klasifikasi_jenis --dry-run
     python manage.py klasifikasi_jenis

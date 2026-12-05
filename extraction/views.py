@@ -25,6 +25,9 @@ from reviews.models import Aplikasi, Ulasan
 from stories.models import UserStory
 
 
+# Filter jenis di daftar cluster: LAINNYA (bukan kebutuhan spesifik) tidak di-cluster, jadi tidak ditawarkan.
+JENIS_CLUSTER_CHOICES = [(k, v) for k, v in HasilEkstraksi.JenisKebutuhan.choices if k != 'LAINNYA']
+
 ROLE_MONITOR = (
     User.RolePengguna.REQUIREMENTS_ENGINEER,
     User.RolePengguna.ANALYST,
@@ -156,7 +159,7 @@ def cluster_list_view(request):
         clusters_qs = clusters_qs.filter(jumlah_anggota__gte=int(ukuran))
     else:
         ukuran = ''
-    if jenis in dict(HasilEkstraksi.JenisKebutuhan.choices):
+    if jenis in dict(JENIS_CLUSTER_CHOICES):
         # "mengandung": cluster campuran muncul di kedua filter, supaya tidak ada kebutuhan yang tersembunyi.
         # Satu filter() = satu join yang sama, jadi anggota DIHAPUS tidak ikut dihitung.
         clusters_qs = clusters_qs.filter(
@@ -176,7 +179,7 @@ def cluster_list_view(request):
         'selected_status': status,
         'selected_jenis': jenis,
         'selected_ukuran': ukuran,
-        'jenis_choices': HasilEkstraksi.JenisKebutuhan.choices,
+        'jenis_choices': JENIS_CLUSTER_CHOICES,
     })
 
 

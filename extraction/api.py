@@ -8,7 +8,7 @@ Format respons SEMUA endpoint:
 Kode error: tidak_login (401), akses_ditolak (403), tidak_ditemukan (404), metode_tidak_diizinkan (405),
 permintaan_tidak_valid (400), status_tidak_valid (409).
 Autentikasi memakai sesi Django; permintaan POST wajib membawa header `X-CSRFToken` dan body JSON.
-Jenis kebutuhan: tiap ekstraksi punya `jenis` (BUG | FITUR | null bila belum diklasifikasi); tiap cluster punya
+Jenis kebutuhan: tiap ekstraksi punya `jenis` (BUG | FITUR | LAINNYA | null bila belum diklasifikasi; LAINNYA = pujian/permintaan umum, tidak di-cluster); tiap cluster punya
 `jenis` {bug, fitur, belum, dominan, persen_bug}. Filter `?jenis=BUG|FITUR` ada di /ekstraksi/ dan /cluster/
 (cluster difilter dengan aturan "mengandung" sehingga cluster campuran muncul di kedua filter).
 Tampilan (cluster/ekstraksi) boleh dibaca RE dan Analyst; aksi validasi hanya Analyst.
@@ -186,7 +186,7 @@ def _qs_clu():
 def _jenis_param(request):
     j = request.GET.get('jenis', '').strip().upper()
     if j and j not in dict(HasilEkstraksi.JenisKebutuhan.choices):
-        raise _Permintaan(f"Nilai 'jenis' tidak dikenal: {j}. Gunakan BUG atau FITUR.")
+        raise _Permintaan(f"Nilai 'jenis' tidak dikenal: {j}. Gunakan BUG, FITUR, atau LAINNYA.")
     return j
 
 
@@ -204,6 +204,7 @@ def ringkasan(request):
                       **hitung(HasilEkstraksi.objects.all(), 'status_validasi')},
         'jenis_kebutuhan': {'BUG': HasilEkstraksi.objects.filter(jenis_kebutuhan='BUG').count(),
                             'FITUR': HasilEkstraksi.objects.filter(jenis_kebutuhan='FITUR').count(),
+                            'LAINNYA': HasilEkstraksi.objects.filter(jenis_kebutuhan='LAINNYA').count(),
                             'BELUM': HasilEkstraksi.objects.filter(jenis_kebutuhan='').count()},
         'galat_ekstraksi': GalatEkstraksi.objects.count(),
         'cluster': {'total': Cluster.objects.count(), **hitung(Cluster.objects.all(), 'status_cluster')},

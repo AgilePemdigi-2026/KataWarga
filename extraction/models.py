@@ -14,6 +14,7 @@ class HasilEkstraksi(models.Model):
     class JenisKebutuhan(models.TextChoices):
         BUG = 'BUG', 'Pelaporan Bug'
         FITUR = 'FITUR', 'Request Fitur'
+        LAINNYA = 'LAINNYA', 'Bukan Kebutuhan Spesifik'  # pujian / permintaan terlalu umum; tidak di-cluster
 
     ulasan = models.ForeignKey('reviews.Ulasan', on_delete=models.CASCADE, related_name='hasil_ekstraksi_set')
     teks_who = models.CharField(max_length=100, blank=True, default='')
@@ -105,7 +106,7 @@ class Cluster(models.Model):
         hitung = Counter(
             ca.hasil_ekstraksi.jenis_kebutuhan for ca in self.anggota_set.all()
             if ca.hasil_ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS)
-        bug, fitur, belum = hitung['BUG'], hitung['FITUR'], hitung['']
+        bug, fitur, belum, lainnya = hitung['BUG'], hitung['FITUR'], hitung[''], hitung['LAINNYA']
         n = bug + fitur
         if not n:
             dominan = ''
@@ -115,7 +116,7 @@ class Cluster(models.Model):
             dominan = 'FITUR'
         else:
             dominan = 'CAMPURAN'
-        return {'bug': bug, 'fitur': fitur, 'belum': belum, 'total': bug + fitur + belum, 'dominan': dominan,
+        return {'bug': bug, 'fitur': fitur, 'belum': belum, 'lainnya': lainnya, 'total': bug + fitur + belum + lainnya, 'dominan': dominan,
                 'persen_bug': round(100 * bug / n) if n else 0}
 
 

@@ -101,6 +101,12 @@ oleh LLM pada langkah terpisah, sehingga prompt ekstraksi v5 tidak berubah (vers
 - API: `jenis` pada ekstraksi (BUG/FITUR/null) dan cluster ({bug, fitur, belum, dominan, persen_bug});
   `?jenis=BUG|FITUR` pada `/api/v1/ekstraksi/` dan `/api/v1/cluster/`; hitungan di `/api/v1/ringkasan/`.
 - Evaluasi: tambahkan kolom `jenis` (bug/fitur) pada anotasi bila ingin melaporkan akurasinya.
+- Label ketiga `LAINNYA` (prompt `j2`): pujian, ucapan terima kasih, atau permintaan yang terlalu umum
+  ("bagus semoga bermanfaat", "tolong diperbaiki secepatnya"). Hasil berlabel LAINNYA tidak diikutkan ke
+  clustering (baik pembentukan biasa maupun `--bangun-ulang`/`--sweep`), tidak muncul di filter cluster, tetapi
+  tetap ada dan bisa difilter di halaman Pipeline (badge "Umum") untuk diperiksa. Prompt ekstraksi v5 tidak berubah.
+  Label lama (prompt `j1`) tidak otomatis berubah: jalankan `python manage.py klasifikasi_jenis --ulangi` sekali
+  (sekitar 32 panggilan untuk 950 hasil), lalu `cluster_reviews --threshold 0.6 --pusatkan --bangun-ulang`.
 
 ## 7. Menyambungkan LLM kampus (server Aorus) dan membandingkan model
 
