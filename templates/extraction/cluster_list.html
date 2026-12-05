@@ -43,12 +43,30 @@
                 {% endfor %}
             </select>
         </div>
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="jenis">Jenis kebutuhan</label>
+            <select class="kw-select" id="jenis" name="jenis" data-auto-submit>
+                <option value="">Bug &amp; Fitur</option>
+                {% for code, label in jenis_choices %}
+                <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="ukuran">Ukuran cluster</label>
+            <select class="kw-select" id="ukuran" name="ukuran" data-auto-submit>
+                <option value="">Semua ukuran</option>
+                <option value="2" {% if selected_ukuran == '2' %}selected{% endif %}>Minimal 2 anggota</option>
+                <option value="5" {% if selected_ukuran == '5' %}selected{% endif %}>Minimal 5 anggota</option>
+                <option value="10" {% if selected_ukuran == '10' %}selected{% endif %}>Minimal 10 anggota</option>
+            </select>
+        </div>
         <div class="kw-inline">
             <button class="kw-btn kw-btn--secondary kw-btn--sm" type="submit">
                 <svg aria-hidden="true"><use href="#icon-filter"></use></svg>
                 Terapkan
             </button>
-            {% if selected_status %}
+            {% if selected_status or selected_jenis or selected_ukuran %}
             <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset</a>
             {% endif %}
         </div>
@@ -71,6 +89,7 @@
                             <svg aria-hidden="true"><use href="#icon-chart"></use></svg>
                             Skor {{ cluster.skor_signifikansi }}
                         </span>
+                        {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}
                     </div>
                 </div>
                 <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
@@ -139,14 +158,23 @@
             <span class="kw-empty__icon">
                 <svg aria-hidden="true"><use href="#icon-clustering"></use></svg>
             </span>
+            {% if selected_jenis %}
+            <p class="kw-empty__title">Tidak ada cluster dengan jenis ini</p>
+            <p class="kw-empty__text">
+                Tidak ada cluster yang anggotanya berjenis {% if selected_jenis == 'BUG' %}Pelaporan Bug{% else %}Request Fitur{% endif %}.
+                Pastikan anggota cluster sudah diklasifikasi (<code>python manage.py klasifikasi_jenis</code>) dan cluster memiliki anggota.
+                {% if selected_status %}Filter status juga dapat menyebabkan hasil kosong.{% endif %}
+            </p>
+            {% else %}
             <p class="kw-empty__title">Belum ada cluster</p>
             <p class="kw-empty__text">
                 Jalankan ekstraksi dan clustering dari halaman Extraction Pipeline.
                 {% if selected_status %}Filter status saat ini juga dapat menyebabkan hasil kosong.{% endif %}
             </p>
+            {% endif %}
             <div class="kw-actions" style="justify-content:center">
                 <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:pipeline' %}">Buka Extraction Pipeline</a>
-                {% if selected_status %}
+                {% if selected_status or selected_jenis or selected_ukuran %}
                 <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset filter</a>
                 {% endif %}
             </div>
@@ -159,13 +187,13 @@
         <p class="kw-help" style="margin:0">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
         <div class="kw-inline">
             {% if page_obj.has_previous %}
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}">
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
                 <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
                 Sebelumnya
             </a>
             {% endif %}
             {% if page_obj.has_next %}
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}">
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
                 Berikutnya
                 <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
             </a>

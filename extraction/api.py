@@ -8,6 +8,9 @@ Format respons SEMUA endpoint:
 Kode error: tidak_login (401), akses_ditolak (403), tidak_ditemukan (404), metode_tidak_diizinkan (405),
 permintaan_tidak_valid (400), status_tidak_valid (409).
 Autentikasi memakai sesi Django; permintaan POST wajib membawa header `X-CSRFToken` dan body JSON.
+Jenis kebutuhan: tiap ekstraksi punya `jenis` (BUG | FITUR | LAINNYA | null bila belum diklasifikasi; LAINNYA = pujian/permintaan umum, tidak di-cluster); tiap cluster punya
+`jenis` {bug, fitur, belum, dominan, persen_bug}. Filter `?jenis=BUG|FITUR` ada di /ekstraksi/ dan /cluster/
+(cluster difilter dengan aturan "mengandung" sehingga cluster campuran muncul di kedua filter).
 Tampilan (cluster/ekstraksi) boleh dibaca RE dan Analyst; aksi validasi hanya Analyst.
 """
 import functools
@@ -136,6 +139,7 @@ def ser_ekstraksi(h, detail=False):
         'who': h.teks_who, 'what': h.teks_what, 'why': h.teks_why,
         'user_story': h.kalimat_user_story or None,
         'confidence': float(h.skor_confidence), 'sentimen': h.sentimen or None,
+        'jenis': h.jenis_kebutuhan or None,
         'status_validasi': h.status_validasi, 'cluster_id': [ca.cluster_id for ca in h.cluster_set.all()],
         'ekstraktor': h.nama_ekstraktor or None, 'model': h.model_llm or None, 'versi_prompt': h.versi_prompt or None,
     }
@@ -154,6 +158,7 @@ def ser_cluster(c, detail=False):
     d = {
         'id': c.pk, 'nama_topik': c.nama_topik, 'status': c.status_cluster, 'jumlah_anggota': c.jumlah_anggota,
         'metode': c.metode or None, 'ambang_jarak': c.ambang_jarak, 'rata_jarak': c.rata_jarak,
+        'jenis': c.ringkasan_jenis(),
         'representatif': ser_ekstraksi(rep) if rep else None,
         'tanggal_dibuat': _tgl(c.tanggal_dibuat),
     }
@@ -175,7 +180,14 @@ def _qs_eks():
 
 def _qs_clu():
     return Cluster.objects.select_related('representatif__ulasan__aplikasi').prefetch_related(
-        'representatif__cluster_set')
+        'representatif__cluster_set', 'anggota_set__hasil_ekstraksi')
+
+
+def _jenis_param(request):
+    j = request.GET.get('jenis', '').strip().upper()
+    if j and j not in dict(HasilEkstraksi.JenisKebutuhan.choices):
+        raise _Permintaan(f"Nilai 'jenis' tidak dikenal: {j}. Gunakan BUG, FITUR, atau LAINNYA.")
+    return j
 
 
 # --------------------------------------------------------------------------- endpoint baca
@@ -190,6 +202,10 @@ def ringkasan(request):
         'ulasan_dibuang_per_alasan': hitung(Ulasan.objects.filter(status_filter='DIBUANG'), 'alasan_filter'),
         'ekstraksi': {'total': HasilEkstraksi.objects.count(),
                       **hitung(HasilEkstraksi.objects.all(), 'status_validasi')},
+        'jenis_kebutuhan': {'BUG': HasilEkstraksi.objects.filter(jenis_kebutuhan='BUG').count(),
+                            'FITUR': HasilEkstraksi.objects.filter(jenis_kebutuhan='FITUR').count(),
+                            'LAINNYA': HasilEkstraksi.objects.filter(jenis_kebutuhan='LAINNYA').count(),
+                            'BELUM': HasilEkstraksi.objects.filter(jenis_kebutuhan='').count()},
         'galat_ekstraksi': GalatEkstraksi.objects.count(),
         'cluster': {'total': Cluster.objects.count(), **hitung(Cluster.objects.all(), 'status_cluster')},
     })
@@ -209,8 +225,10 @@ def ulasan_list(request):
 
 @api_view(roles=ROLE_BACA)
 def ekstraksi_list(request):
-    """GET /api/v1/ekstraksi/?status=MENUNGGU_VALIDASI&aplikasi=<package>&cluster=<id>"""
+    """GET /api/v1/ekstraksi/?status=MENUNGGU_VALIDASI&aplikasi=<package>&cluster=<id>&jenis=BUG|FITUR"""
     qs = _qs_eks().order_by('-id')
+    if _jenis_param(request):
+        qs = qs.filter(jenis_kebutuhan=_jenis_param(request))
     st = request.GET.get('status')
     if st:
         if st not in dict(HasilEkstraksi.StatusValidasi.choices):
@@ -239,8 +257,14 @@ def ekstraksi_riwayat(request, pk):
 
 @api_view(roles=ROLE_BACA)
 def cluster_list(request):
-    """GET /api/v1/cluster/?status=MENUNGGU_VALIDASI"""
+    """GET /api/v1/cluster/?status=MENUNGGU_VALIDASI&jenis=BUG|FITUR  (jenis: cluster yang MENGANDUNG jenis itu)"""
     qs = _qs_clu().order_by('-jumlah_anggota', '-id')
+    if _jenis_param(request):
+        qs = qs.filter(
+            anggota_set__hasil_ekstraksi__jenis_kebutuhan=_jenis_param(request),
+            anggota_set__hasil_ekstraksi__status_validasi__in=[
+                HasilEkstraksi.StatusValidasi.MENUNGGU_VALIDASI, HasilEkstraksi.StatusValidasi.TERVALIDASI],
+        ).distinct()
     st = request.GET.get('status')
     if st:
         if st not in dict(Cluster.StatusCluster.choices):

@@ -25,6 +25,7 @@
                 <p class="kw-help" style="margin-top:4px">
                     Cluster #{{ cluster.pk }} · Dibuat {{ cluster.tanggal_dibuat|date:"d M Y H:i" }}
                 </p>
+                <div style="margin-top:6px">{% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}</div>
             </div>
             <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
                 <span class="kw-status-dot"></span>
@@ -163,6 +164,7 @@
                     <span class="kw-help" style="margin:0">{{ u.username_reviewer|default:"pengulas" }}</span>
                 </div>
                 <div class="kw-evidence-review__badges">
+                    {% include 'extraction/partials/_jenis_badge.html' with h=h %}
                     <span class="kw-badge kw-badge--neutral">Keyakinan {{ h.skor_confidence|floatformat:2 }}</span>
                     <span class="kw-badge {% if h.status_validasi == 'TERVALIDASI' %}kw-badge--success{% elif h.status_validasi == 'DIHAPUS' %}kw-badge--danger{% else %}kw-badge--warning{% endif %}">
                         {{ h.get_status_validasi_display }}

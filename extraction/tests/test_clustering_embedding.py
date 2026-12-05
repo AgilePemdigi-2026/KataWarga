@@ -33,6 +33,13 @@ class EmbedderPalsu(ce.Embedder):
         return ce._normalisasi([VEKTOR[t] for t in teks_list])
 
 
+@pytest.fixture(autouse=True)
+def _pengaturan_bawaan(settings):
+    """Kunci pengaturan clustering ke nilai bawaan: test tidak boleh bergantung pada CLUSTER_AMBANG /
+    CLUSTER_PUSATKAN di .env pengembang (mis. 0.6 + pemusatan, yang mengubah geometri vektor uji)."""
+    settings.CLUSTERING = {**getattr(settings, 'CLUSTERING', {}), 'ambang_embedding': 0.10, 'pusatkan': False}
+
+
 @pytest.fixture
 def hasil(db):
     app = Aplikasi.objects.create(nama_aplikasi='IKD', package_name='x.ikd')
@@ -237,3 +244,35 @@ def test_memakai_ulang_embedding_tersimpan_untuk_teks_sama(hasil):
     assert ce.pastikan_embedding([h_baru], e2) == 1 and e2.panggilan == []
     h_baru.refresh_from_db()
     assert h_baru.embedding_what and h_baru.model_embedding == 'palsu'
+
+
+def test_sweep_tetap_berjalan_setelah_semua_hasil_ber_cluster(hasil):
+    """Regresi: sweep dulu kosong begitu semua hasil sudah masuk cluster (mis. setelah --bangun-ulang)."""
+    e = EmbedderPalsu()
+    ce.kelompokkan_embedding(distance_threshold=0.1, embedder=e)
+    assert Cluster.objects.count() == 3
+    baris = ce.sweep([1e-9, 0.1, 1.5], embedder=e)
+    assert [b['cluster'] for b in baris] == [6, 3, 1]
+    assert Cluster.objects.count() == 3  # sweep tidak menyimpan apa pun
+
+
+def test_sweep_mengabaikan_anggota_cluster_tervalidasi(hasil):
+    e = EmbedderPalsu()
+    ce.kelompokkan_embedding(distance_threshold=0.1, embedder=e)
+    besar = Cluster.objects.order_by('-jumlah_anggota').first()
+    besar.status_cluster = Cluster.StatusCluster.TERVALIDASI
+    besar.save()
+    assert ce.sweep([1.5], embedder=e)[0]['cluster'] == 1
+    assert sum(b['cluster'] for b in ce.sweep([1e-9], embedder=e)) == 3  # 3 anggota sisa, masing-masing 1 cluster
+
+
+def test_lainnya_tidak_ikut_dikelompokkan_baik_default_maupun_bangun_ulang(hasil):
+    """Hasil berlabel LAINNYA (pujian / permintaan umum) tidak masuk cluster mana pun."""
+    HasilEkstraksi.objects.filter(pk=hasil[5].pk).update(jenis_kebutuhan='LAINNYA')
+    r = ce.kelompokkan_embedding(distance_threshold=0.1, embedder=EmbedderPalsu())
+    assert r.diproses == 5
+    assert not ClusterAnggota.objects.filter(hasil_ekstraksi=hasil[5]).exists()
+    r2 = ce.kelompokkan_embedding(distance_threshold=0.1, embedder=EmbedderPalsu(), bangun_ulang=True)
+    assert r2.diproses == 5
+    assert not ClusterAnggota.objects.filter(hasil_ekstraksi=hasil[5]).exists()
+    assert [h.pk for h in ce._queryset_bangun_ulang()].count(hasil[5].pk) == 0
