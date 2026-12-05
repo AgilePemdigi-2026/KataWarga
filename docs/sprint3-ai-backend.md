@@ -130,3 +130,16 @@ Pengujian dan perbandingan:
   yang sama (seed dapat diulang), hasil berdampingan, **tidak disimpan** ke basis data/cluster/validasi.
 - Evaluasi resmi (P/R/F1): `evaluasi_ekstraksi --anotasi ... --ekstraktor gemini --ekstraktor kampus`, dijalankan
   dari dalam server karena endpoint kampus tidak terjangkau dari luar. Berkas anotasi harus ada di container.
+
+## 8. Nama cluster oleh LLM (`namai_cluster`)
+
+Nama heuristik lama (`bentuk_label_topik`) hanya memotong tiga kata pertama dari WHAT wakil, sehingga sering berupa
+potongan kalimat ("Kendala Giliran Mau Ngurus"). `namai_cluster` meminta LLM membaca sampai 6 WHAT anggota per
+cluster (12 cluster per permintaan, PII disamarkan) lalu menulis nama topik 3-8 kata (prompt `n1`).
+
+- Hanya cluster **Menunggu Validasi** yang namanya **bukan hasil edit manual** (`nama_topik_manual=False`).
+- Bawaan idempoten: hanya cluster yang masih bernama heuristik. `--ulangi` menamai ulang semua yang memenuhi syarat.
+- Nama tak layak (kosong, satu kata) ditolak dan nama lama dipertahankan; kuota habis menghentikan dengan aman.
+- Dijalankan otomatis setelah clustering oleh tombol "Jalankan Pipeline" (kegagalan hanya memunculkan peringatan).
+- Setelah `cluster_reviews --bangun-ulang`: `python manage.py namai_cluster` (sekitar 22 panggilan untuk 262 cluster).
+  Opsi: `--dry-run`, `--limit`, `--batch`, `--provider kampus`.

@@ -31,5 +31,5 @@ class Command(BaseCommand):
         if opts['dry_run']:
             self.stdout.write(f'[dry-run] {r.diproses} hasil ekstraksi akan diklasifikasi.')
             return
-        self.stdout.write(f'diproses={r.diproses} bug={r.bug} fitur={r.fitur} gagal/kosong={r.gagal}'
+        self.stdout.write(f'diproses={r.diproses} bug={r.bug} fitur={r.fitur} lainnya={r.lainnya} gagal/kosong={r.gagal}'
                           + (' | BERHENTI: kuota LLM habis, jalankan lagi nanti' if r.berhenti_kuota else ''))

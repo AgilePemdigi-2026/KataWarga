@@ -129,6 +129,10 @@ def run_pipeline_view(request):
         except Exception:  # noqa: BLE001
             messages.warning(request, 'Klasifikasi jenis (bug/fitur) belum selesai; dapat dijalankan ulang nanti.')
         call_command('cluster_reviews')
+        try:
+            call_command('namai_cluster')  # nama topik oleh LLM; bila gagal, nama heuristik tetap dipakai
+        except Exception:  # noqa: BLE001
+            messages.warning(request, 'Penamaan cluster oleh LLM belum selesai; dapat dijalankan ulang nanti.')
     except CommandError as exc:
         messages.error(request, f'Proses ekstraksi gagal: {exc}')
     except Exception as exc:  # jangan bocorkan traceback ke pengguna
