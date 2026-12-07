@@ -140,7 +140,7 @@ def kelompokkan_ekstraksi(
     dry_run: bool = False,
 ) -> HasilClustering:
     """
-    Mengelompokkan HasilEkstraksi yang belum masuk ke dalam cluster.
+    Mengelompokkan HasilEkstraksi yang belum masuk ke dalam cluster, DIPISAH PER APLIKASI.
     - Menggunakan TF-IDF + Agglomerative Clustering (Cosine Distance).
     - Status cluster awal: MENUNGGU_VALIDASI (FR-EKS-09).
     """
@@ -152,7 +152,11 @@ def kelompokkan_ekstraksi(
             cluster_set__isnull=True
         ).exclude(
             status_validasi=HasilEkstraksi.StatusValidasi.DIHAPUS
-        ).order_by('id')
+        ).exclude(
+            teks_what=''
+        ).exclude(
+            jenis_kebutuhan=HasilEkstraksi.JenisKebutuhan.LAINNYA
+        ).select_related('ulasan__aplikasi').order_by('id')
 
     items = list(queryset)
     hasil = HasilClustering(diproses=len(items))
@@ -160,69 +164,101 @@ def kelompokkan_ekstraksi(
     if not items:
         return hasil
 
-    if len(items) == 1:
-        hasil.cluster_baru = 1
-        hasil.anggota_ditambahkan = 1
-        if not dry_run:
-            nama_topik = bentuk_label_topik(items[0].teks_what, items[0].teks_why)
-            c = Cluster.objects.create(
-                nama_topik=nama_topik[:200],
-                jumlah_anggota=1,
-                status_cluster=Cluster.StatusCluster.MENUNGGU_VALIDASI,
+    # Partisi per aplikasi agar satu cluster hanya berisi ulasan dari satu aplikasi
+    grup_per_app = {}
+    for it in items:
+        app_id = it.ulasan.aplikasi_id if it.ulasan_id else None
+        grup_per_app.setdefault(app_id, []).append(it)
+
+    for app_id in sorted(grup_per_app, key=lambda x: -1 if x is None else x):
+        app_items = grup_per_app[app_id]
+        if len(app_items) == 1:
+            hasil.cluster_baru += 1
+            hasil.anggota_ditambahkan += 1
+            if not dry_run:
+                nama_topik = bentuk_label_topik(app_items[0].teks_what, app_items[0].teks_why)
+                c = Cluster.objects.create(
+                    aplikasi_id=app_id,
+                    nama_topik=nama_topik[:200],
+                    jumlah_anggota=1,
+                    status_cluster=Cluster.StatusCluster.MENUNGGU_VALIDASI,
+                    representatif=app_items[0],
+                    metode='tfidf',
+                    ambang_jarak=threshold,
+                )
+                ClusterAnggota.objects.create(cluster=c, hasil_ekstraksi=app_items[0])
+            continue
+
+        korpus = [
+            f"{bersihkan_teks(it.teks_what)} {bersihkan_teks(it.teks_why)}".strip()
+            for it in app_items
+        ]
+        vectorizer = TfidfVectorizer(
+            ngram_range=(1, 2),
+            min_df=1,
+            sublinear_tf=True,
+        )
+        try:
+            X = vectorizer.fit_transform(korpus)
+        except ValueError:
+            # Semua item kosong setelah pembersihan stopword: fallback ke singleton (graceful degradation §10)
+            hasil.cluster_baru += len(app_items)
+            hasil.anggota_ditambahkan += len(app_items)
+            if not dry_run:
+                for it in app_items:
+                    nama_topik = bentuk_label_topik(it.teks_what, it.teks_why)
+                    c = Cluster.objects.create(
+                        aplikasi_id=app_id,
+                        nama_topik=nama_topik[:200],
+                        jumlah_anggota=1,
+                        status_cluster=Cluster.StatusCluster.MENUNGGU_VALIDASI,
+                        representatif=it,
+                        metode='tfidf',
+                        ambang_jarak=threshold,
+                    )
+                    ClusterAnggota.objects.create(cluster=c, hasil_ekstraksi=it)
+            continue
+        dist_matrix = cosine_distances(X)
+
+        clustering_model = AgglomerativeClustering(
+            n_clusters=None,
+            metric='precomputed',
+            linkage='average',
+            distance_threshold=threshold,
+        )
+        labels = clustering_model.fit_predict(dist_matrix)
+
+        clusters_dict = {}
+        for idx, label in enumerate(labels):
+            clusters_dict.setdefault(label, []).append(idx)
+
+        hasil.cluster_baru += len(clusters_dict)
+        hasil.anggota_ditambahkan += len(app_items)
+
+        if dry_run:
+            continue
+
+        for _, indices in clusters_dict.items():
+            cluster_items = [app_items[i] for i in indices]
+            item_representatif = cari_topik_representatif(cluster_items, X, indices)
+            nama_topik = bentuk_label_topik(
+                item_representatif.teks_what,
+                item_representatif.teks_why,
             )
-            ClusterAnggota.objects.create(cluster=c, hasil_ekstraksi=items[0])
-        return hasil
 
-    korpus = [
-        f"{bersihkan_teks(it.teks_what)} {bersihkan_teks(it.teks_why)}"
-        for it in items
-    ]
+            cluster = Cluster.objects.create(
+                aplikasi_id=app_id,
+                nama_topik=nama_topik[:200],
+                jumlah_anggota=len(cluster_items),
+                status_cluster=Cluster.StatusCluster.MENUNGGU_VALIDASI,
+                representatif=item_representatif,
+                metode='tfidf',
+                ambang_jarak=threshold,
+            )
 
-    vectorizer = TfidfVectorizer(
-        ngram_range=(1, 2),
-        min_df=1,
-        sublinear_tf=True,
-    )
-    X = vectorizer.fit_transform(korpus)
-
-    # Hitung matriks jarak cosine
-    dist_matrix = cosine_distances(X)
-
-    clustering_model = AgglomerativeClustering(
-        n_clusters=None,
-        metric='precomputed',
-        linkage='average',
-        distance_threshold=threshold,
-    )
-    labels = clustering_model.fit_predict(dist_matrix)
-
-    clusters_dict = {}
-    for idx, label in enumerate(labels):
-        clusters_dict.setdefault(label, []).append(idx)
-
-    hasil.cluster_baru = len(clusters_dict)
-    hasil.anggota_ditambahkan = len(items)
-
-    if dry_run:
-        return hasil
-
-    for label, indices in clusters_dict.items():
-        cluster_items = [items[i] for i in indices]
-        item_representatif = cari_topik_representatif(cluster_items, X, indices)
-        nama_topik = bentuk_label_topik(
-            item_representatif.teks_what,
-            item_representatif.teks_why
-        )
-
-        cluster = Cluster.objects.create(
-            nama_topik=nama_topik[:200],
-            jumlah_anggota=len(cluster_items),
-            status_cluster=Cluster.StatusCluster.MENUNGGU_VALIDASI,
-        )
-
-        ClusterAnggota.objects.bulk_create([
-            ClusterAnggota(cluster=cluster, hasil_ekstraksi=it)
-            for it in cluster_items
-        ])
+            ClusterAnggota.objects.bulk_create([
+                ClusterAnggota(cluster=cluster, hasil_ekstraksi=it)
+                for it in cluster_items
+            ])
 
     return hasil

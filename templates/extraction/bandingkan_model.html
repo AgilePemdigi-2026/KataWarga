@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}Perbandingan Model — KataWarga{% endblock %}
+
+{% block content %}
+<div class="kw-stack" style="gap:20px">
+    <header class="kw-page-head" style="margin-bottom:0">
+        <div>
+            <p class="kw-eyebrow">Evaluasi AI</p>
+            <h1 class="kw-title">Perbandingan Model Ekstraksi</h1>
+            <p class="kw-subtitle">
+                Menjalankan Gemini dan LLM kampus pada ulasan acak yang sama, lalu menampilkan hasilnya berdampingan.
+                Hasil <strong>tidak disimpan</strong> dan tidak masuk cluster atau antrean validasi.
+            </p>
+        </div>
+        <div class="kw-actions">
+            <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:pipeline' %}">Kembali ke Pipeline</a>
+        </div>
+    </header>
+
+    <form method="post" class="kw-filter-bar">
+        {% csrf_token %}
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="aplikasi">Aplikasi</label>
+            <select class="kw-select" id="aplikasi" name="aplikasi">
+                <option value="">Semua aplikasi</option>
+                {% for a in aplikasi_list %}
+                <option value="{{ a.package_name }}" {% if pilih_app == a.package_name %}selected{% endif %}>{{ a.nama_aplikasi }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="jumlah">Jumlah ulasan (maks {{ maks }})</label>
+            <input class="kw-input" id="jumlah" type="number" name="jumlah" min="1" max="{{ maks }}" value="{{ pilih_n|default:5 }}">
+        </div>
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="seed">Seed acak</label>
+            <input class="kw-input" id="seed" type="number" name="seed" value="{{ pilih_seed|default_if_none:42 }}">
+        </div>
+        <div class="kw-filter-bar__field">
+            <span class="kw-label">Model</span>
+            {% for m in modelnya %}
+            <label style="margin-right:12px"><input type="checkbox" name="model" value="{{ m }}" {% if not pilih_model or m in pilih_model %}checked{% endif %}> {{ m }}</label>
+            {% endfor %}
+        </div>
+        <div class="kw-inline">
+            <button class="kw-btn kw-btn--primary kw-btn--sm" type="submit">Jalankan perbandingan</button>
+        </div>
+    </form>
+    <p class="kw-help" style="margin:0">
+        LLM kampus bisa butuh 10–30 detik untuk memuat model pada permintaan pertama. Jangan menutup halaman saat berjalan.
+        Untuk evaluasi resmi dengan data anotasi, pakai perintah <code class="kw-code">evaluasi_ekstraksi</code>.
+    </p>
+
+    {% if hasil %}
+    <section class="kw-stack" style="gap:12px">
+        <h2 class="kw-card__title">Ringkasan ({{ hasil.n }} ulasan, seed {{ hasil.seed }})</h2>
+        <div style="overflow-x:auto">
+            <table class="kw-table">
+                <thead><tr><th>Model</th><th>Nama model</th><th>Waktu</th><th>Objek dihasilkan</th><th>Dengan WHY</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for r in hasil.ringkas %}
+                <tr>
+                    <td>{{ r.nama }}</td><td>{{ r.model|default:"-" }}</td><td>{{ r.detik }} dtk</td>
+                    <td>{{ r.jumlah|default_if_none:"-" }}</td><td>{{ r.why|default_if_none:"-" }}</td>
+                    <td>{% if r.galat %}<span class="kw-badge kw-badge--danger">{{ r.galat }}</span>{% else %}<span class="kw-badge kw-badge--success">OK</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% for b in hasil.baris %}
+        <article class="kw-card">
+            <div class="kw-card__body kw-stack" style="gap:10px">
+                <p class="kw-help" style="margin:0">{{ b.ulasan.aplikasi.nama_aplikasi }} · bintang {{ b.ulasan.skor_bintang }}</p>
+                <p style="margin:0">“{{ b.ulasan.isi_ulasan }}”</p>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+                    {% for m in b.per_model %}
+                    <div class="kw-callout" style="padding:12px;border:1px solid var(--kw-border);border-radius:12px">
+                        <strong>{{ m.nama }}</strong>
+                        {% if m.galat %}<p class="kw-help">{{ m.galat }}</p>
+                        {% elif m.item.galat %}<p class="kw-help">{{ m.item.galat }}</p>
+                        {% elif not m.item.objek %}<p class="kw-help">Tidak ada kebutuhan terdeteksi.</p>
+                        {% else %}{% for o in m.item.objek %}
+                        <div style="margin-top:8px">
+                            <div><span class="kw-help">WHO</span> {{ o.who|default:"—" }}</div>
+                            <div><span class="kw-help">WHAT</span> {{ o.what }}</div>
+                            <div><span class="kw-help">WHY</span> {{ o.why|default:"—" }}</div>
+                            {% if o.evidence %}<div class="kw-help">“{{ o.evidence }}”</div>{% endif %}
+                        </div>
+                        {% endfor %}{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

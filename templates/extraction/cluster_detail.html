@@ -25,6 +25,14 @@
                 <p class="kw-help" style="margin-top:4px">
                     Cluster #{{ cluster.pk }} · Dibuat {{ cluster.tanggal_dibuat|date:"d M Y H:i" }}
                 </p>
+                <div class="kw-inline" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+                    {% with app=cluster.aplikasi_efektif %}
+                    {% if app %}
+                    {% include 'partials/_app_badge.html' with app=app %}
+                    {% endif %}
+                    {% endwith %}
+                    {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}
+                </div>
             </div>
             <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
                 <span class="kw-status-dot"></span>
@@ -65,6 +73,12 @@
                     <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
                         Prioritas {{ story.get_kategori_prioritas_display }}
                     </span>
+                    {% if story.sudah_disunting %}
+                    <span class="kw-badge kw-badge--accent">
+                        <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                        Edited
+                    </span>
+                    {% endif %}
                     {% if is_re or is_po or is_developer %}
                     <a class="kw-btn kw-btn--secondary kw-btn--xs" href="{% url 'stories:detail' story.pk %}">
                         Lihat detail User Story
@@ -148,10 +162,7 @@
         <article class="kw-card kw-cluster-card">
             <div class="kw-card__head kw-cluster-card__head" style="align-items:flex-start">
                 <div class="kw-inline" style="gap:7px;flex-wrap:wrap;min-width:0">
-                    <span class="kw-badge kw-badge--info">
-                        <svg aria-hidden="true"><use href="#icon-app-window"></use></svg>
-                        {{ u.aplikasi.nama_aplikasi }}
-                    </span>
+                    {% include 'partials/_app_badge.html' with app=u.aplikasi %}
                     <span class="kw-chip">
                         <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
                         {{ u.tanggal_ulasan }}
@@ -163,6 +174,7 @@
                     <span class="kw-help" style="margin:0">{{ u.username_reviewer|default:"pengulas" }}</span>
                 </div>
                 <div class="kw-evidence-review__badges">
+                    {% include 'extraction/partials/_jenis_badge.html' with h=h %}
                     <span class="kw-badge kw-badge--neutral">Keyakinan {{ h.skor_confidence|floatformat:2 }}</span>
                     <span class="kw-badge {% if h.status_validasi == 'TERVALIDASI' %}kw-badge--success{% elif h.status_validasi == 'DIHAPUS' %}kw-badge--danger{% else %}kw-badge--warning{% endif %}">
                         {{ h.get_status_validasi_display }}

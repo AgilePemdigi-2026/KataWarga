@@ -4,9 +4,9 @@ from .models import Cluster, ClusterAnggota, GalatEkstraksi, HasilEkstraksi
 
 @admin.register(HasilEkstraksi)
 class HasilEkstraksiAdmin(admin.ModelAdmin):
-    list_display = ('id', 'ulasan', 'teks_who', 'teks_what', 'teks_why', 'skor_confidence',
+    list_display = ('id', 'ulasan', 'jenis_kebutuhan', 'teks_who', 'teks_what', 'teks_why', 'skor_confidence',
                     'nama_ekstraktor', 'versi_prompt', 'status_validasi')
-    list_filter = ('nama_ekstraktor', 'versi_prompt', 'status_validasi', 'sentimen')
+    list_filter = ('jenis_kebutuhan', 'nama_ekstraktor', 'versi_prompt', 'status_validasi', 'sentimen')
     search_fields = ('teks_what', 'teks_why', 'evidence', 'kalimat_user_story', 'ulasan__isi_ulasan')
     readonly_fields = ('kalimat_user_story', 'evidence', 'evidence_why', 'sentimen', 'nama_ekstraktor', 'model_llm', 'versi_prompt')
 
@@ -20,11 +20,11 @@ class GalatEkstraksiAdmin(admin.ModelAdmin):
 
 @admin.register(Cluster)
 class ClusterAdmin(admin.ModelAdmin):
-    list_display = ('nama_topik', 'nama_topik_manual', 'jumlah_anggota', 'rata_jarak', 'metode', 'ambang_jarak',
+    list_display = ('nama_topik', 'aplikasi', 'nama_topik_manual', 'jumlah_anggota', 'rata_jarak', 'metode', 'ambang_jarak',
                     'status_cluster')
-    list_filter = ('status_cluster', 'metode', 'nama_topik_manual')
+    list_filter = ('aplikasi', 'status_cluster', 'metode', 'nama_topik_manual')
     search_fields = ('nama_topik',)
-    fields = ('nama_topik', 'nama_topik_manual', 'jumlah_anggota', 'skor_signifikansi', 'status_cluster',
+    fields = ('aplikasi', 'nama_topik', 'nama_topik_manual', 'jumlah_anggota', 'skor_signifikansi', 'status_cluster',
               'representatif', 'metode', 'ambang_jarak', 'rata_jarak')
     readonly_fields = ('representatif', 'metode', 'ambang_jarak', 'rata_jarak')
 

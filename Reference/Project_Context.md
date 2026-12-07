@@ -283,7 +283,7 @@ Alur end-to-end `[SRS]`:
 | FR-APP-03 | Tombol **"Setujui"** → status "Disetujui", buat item backlog "siap dieksekusi", arahkan ke halaman backlog | Must |
 | FR-APP-04 | Tombol **"Abaikan"** → status "Diabaikan", simpan alasan opsional, tidak muncul di daftar backlog | Must |
 | FR-APP-05 | PO dapat menyesuaikan kategori/urutan prioritas dengan alasan; skor otomatis tetap tersimpan sebagai pembanding | Should |
-| FR-APP-06 | PO dapat menyunting teks user story sebelum menyetujui; versi asli tetap tersimpan | Could |
+| FR-APP-06 | RE dan PO dapat menyunting teks user story (`WHO`, `WHAT`, dan `WHY` opsional) selama berstatus `MENUNGGU_PERSETUJUAN`; versi asli AI + riwayat suntingan tetap tersimpan dan dapat dipulihkan `[KEPUTUSAN]` *(perluasan dari SRS Could: PO saja)* | Could |
 | FR-APP-07 | Halaman User Story Backlog menampilkan papan kolom status (To Review, Sprint Backlog, Dismissed; ditambah In Progress dan Done, keputusan D-05) dengan kartu berisi aplikasi, prioritas, skor frekuensi cluster | Should |
 
 **Penerimaan (Gherkin 5.2.4), halaman `/user-story/{id}`:**

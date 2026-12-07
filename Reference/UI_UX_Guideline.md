@@ -112,7 +112,8 @@ Warna Chart.js dibaca dari CSS variables yang sama (`getComputedStyle`), jangan 
 | Detail User Story | `/user-story/{id}` | #8 | 1 | Must |
 | Detail Backlog | `/backlog/{id}` | #10 | 1 | Must |
 | Login, Register | `/login`, `/register` | #1-3 | 3 | Must |
-| Model Performance | - | belum di backlog | - | jangan dibangun |
+| Bandingkan Model | `/ekstraksi/bandingkan-model/` | Sprint 3 | 3 | Could (khusus RE) |
+| Model Performance (penuh) | - | belum di backlog | - | jangan dibangun dulu |
 
 Teks tombol/pesan dan jalur URL harus **persis** seperti Gherkin (`Project_Context.md` §6).
 
@@ -244,6 +245,6 @@ Tidak dipakai: React, Vite, Recharts, dan CSS kustom di luar token dan highlight
 | UI-02 | Search/Filter di Extraction Pipeline dibangun? | Could; setelah #5 stabil |
 | UI-03 | Confidence **per token** di Details Panel? | Tidak ada datanya di model; tampilkan skor per hasil saja |
 | UI-04 | Kolom In Progress dan Done | Tambahkan bersama #10 |
-| OPEN-04 | Model Performance masuk backlog? | Lihat `Project_Context.md` §13 |
+| OPEN-04 | Model Performance masuk backlog? | Lihat `Project_Context.md` §13. Catatan Sprint 3: alat ringan `/ekstraksi/bandingkan-model/` (khusus RE, tanpa tulis DB) disetujui dipertahankan untuk perbandingan model AI; modul Model Performance penuh tetap ditunda |
 | OPEN-05 | Bahasa label UI | Tombol/pesan Indonesia; nama kolom Kanban Inggris |
 | OPEN-07 | Upload CSV | Dihapus dari guideline sampai diputuskan |

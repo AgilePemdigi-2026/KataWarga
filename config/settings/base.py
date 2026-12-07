@@ -156,7 +156,7 @@ SCRAPER_TARGET_APPS = [
 # ke kelas turunan extraction.services.base.Ekstraktor (mis. IndoBERT nanti).
 # ---------------------------------------------------------------------------
 EXTRACTION = {
-    'ekstraktor': 'aturan',     # ekstraktor awal berbasis aturan (baseline)  # USULAN
+    'ekstraktor': os.getenv('EXTRACTION_EKSTRAKTOR', 'aturan'),  # 'aturan' (baseline), 'gemini', atau 'kampus'
     'max_hasil_per_ulasan': 3,  # satu ulasan boleh menghasilkan >1 hasil (FR-EKS-06)
     'batch_size': 100,          # ulasan per transaksi basis data
     'batch_llm': int(os.getenv('EXTRACTION_BATCH_LLM', '50')),  # ulasan per permintaan LLM (Prasetya et al. 2026)
@@ -202,14 +202,15 @@ CLUSTERING = {
     'distance_threshold': 0.55,  # ambang jarak cosine untuk metode 'tfidf' (baseline Sprint 2)
     'min_samples': 1,
     # Sprint 3 bagian D: embedding WHAT + agglomerative (cosine, average linkage), mengikuti Prasetya et al. 2026.
-    # Ambang 0.5 pada artikel bergantung pada model embedding-nya. Untuk gemini-embedding-001 (768-dim) hasil sweep
-    # pada 101 hasil: silhouette tertinggi di 0.10 (35 cluster), 0.12 mulai mencampur topik, >=0.16 satu cluster raksasa.
-    # Ambang untuk model/data lain HARUS dikalibrasi
-    # dengan `cluster_reviews --sweep` lalu dicatat di dokumentasi evaluasi.
+    # Default terbaru memakai pemusatan embedding (kurangi vektor rata-rata) + ambang jarak 0.60 yang dikalibrasi
+    # untuk gemini-embedding-001 (768-dim) setelah label LAINNYA dipisahkan (tanpa pemusatan, kalibrasi lama 0.10).
+    # Ambang untuk model/data lain HARUS dikalibrasi ulang dengan `cluster_reviews --sweep` lalu dicatat di docs.
     'metode': os.getenv('CLUSTER_METODE', 'embedding'),   # 'embedding' atau 'tfidf'
-    'ambang_embedding': float(os.getenv('CLUSTER_AMBANG', '0.10')),
-    'batch_embedding': int(os.getenv('CLUSTER_BATCH_EMBED', '100')),  # teks per permintaan embedding
-    'jeda_embedding_detik': float(os.getenv('CLUSTER_EMBED_JEDA', '0')),  # jeda antar-batch (turunkan beban kuota)
-    # Pemusatan embedding (kurangi vektor rata-rata) sebelum cosine; ambang HARUS dikalibrasi ulang bila diaktifkan.
-    'pusatkan': os.getenv('CLUSTER_PUSATKAN', '0') == '1',
+    'ambang_embedding': float(os.getenv('CLUSTER_AMBANG', '0.6')),
+    # Ramah free tier gemini-embedding-001 (~100 RPM): 50 teks per batch dengan jeda 35 detik (~85 teks/menit).
+    # Di Tier 1/berbayar dapat dinaikkan mis. CLUSTER_BATCH_EMBED=100 dan CLUSTER_EMBED_JEDA=0.
+    'batch_embedding': int(os.getenv('CLUSTER_BATCH_EMBED', '50')),    # teks per permintaan embedding
+    'jeda_embedding_detik': float(os.getenv('CLUSTER_EMBED_JEDA', '35')),  # jeda antar-batch (cegah 429 RPM)
+    # Pemusatan embedding (kurangi vektor rata-rata) sebelum cosine; default aktif (1) berpasangan dengan ambang 0.6.
+    'pusatkan': os.getenv('CLUSTER_PUSATKAN', '1') == '1',
 }

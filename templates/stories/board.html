@@ -79,7 +79,15 @@
                 {% for story in to_review %}
                 <article class="kw-story">
                     <div class="kw-story__top">
-                        <span class="kw-badge kw-badge--info">{{ story.aplikasi_label }}</span>
+                        <div class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                            {% include 'partials/_app_badge.html' with app=story.aplikasi_obj nama=story.aplikasi_label %}
+                            {% if story.sudah_disunting %}
+                            <span class="kw-badge kw-badge--accent" title="Teks User Story telah diedit">
+                                <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                                Edited
+                            </span>
+                            {% endif %}
+                        </div>
                         <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
                             {{ story.get_kategori_prioritas_display }}
                         </span>
@@ -135,7 +143,15 @@
                 {% for story in sprint_backlog %}
                 <article class="kw-story">
                     <div class="kw-story__top">
-                        <span class="kw-badge kw-badge--success">{{ story.aplikasi_label }}</span>
+                        <div class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                            {% include 'partials/_app_badge.html' with app=story.aplikasi_obj nama=story.aplikasi_label %}
+                            {% if story.sudah_disunting %}
+                            <span class="kw-badge kw-badge--accent" title="Teks User Story telah diedit">
+                                <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                                Edited
+                            </span>
+                            {% endif %}
+                        </div>
                         <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
                             {{ story.get_kategori_prioritas_display }}
                         </span>
@@ -183,7 +199,15 @@
                 {% for story in dismissed %}
                 <article class="kw-story" style="opacity:.86">
                     <div class="kw-story__top">
-                        <span class="kw-badge kw-badge--neutral">{{ story.aplikasi_label }}</span>
+                        <div class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                            {% include 'partials/_app_badge.html' with app=story.aplikasi_obj nama=story.aplikasi_label %}
+                            {% if story.sudah_disunting %}
+                            <span class="kw-badge kw-badge--accent" title="Teks User Story telah diedit">
+                                <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                                Edited
+                            </span>
+                            {% endif %}
+                        </div>
                         <span class="kw-badge kw-badge--neutral">Diabaikan</span>
                     </div>
                     <p class="kw-story__cluster">

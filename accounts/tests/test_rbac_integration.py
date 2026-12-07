@@ -480,7 +480,9 @@ def test_only_re_can_run_extraction_pipeline(client, users):
 
     assert response.status_code == 302
     assert response.url == reverse("extraction:pipeline")
-    assert call_command.call_count == 2
+    # ekstraksi -> klasifikasi jenis (bug/fitur/lainnya) -> clustering -> penamaan cluster
+    assert [c.args[0] for c in call_command.call_args_list] == [
+        "extract_reviews", "klasifikasi_jenis", "cluster_reviews", "namai_cluster"]
 
 
 # ---------------------------------------------------------------------------

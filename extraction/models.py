@@ -1,6 +1,9 @@
 """Model HasilEkstraksi, Cluster, ClusterAnggota (§5)."""
+from collections import Counter
+
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class HasilEkstraksi(models.Model):
@@ -8,6 +11,11 @@ class HasilEkstraksi(models.Model):
         MENUNGGU_VALIDASI = 'MENUNGGU_VALIDASI', 'Menunggu Validasi'
         TERVALIDASI = 'TERVALIDASI', 'Tervalidasi'
         DIHAPUS = 'DIHAPUS', 'Dihapus'
+
+    class JenisKebutuhan(models.TextChoices):
+        BUG = 'BUG', 'Pelaporan Bug'
+        FITUR = 'FITUR', 'Request Fitur'
+        LAINNYA = 'LAINNYA', 'Bukan Kebutuhan Spesifik'  # pujian / permintaan terlalu umum; tidak di-cluster
 
     ulasan = models.ForeignKey('reviews.Ulasan', on_delete=models.CASCADE, related_name='hasil_ekstraksi_set')
     teks_who = models.CharField(max_length=100, blank=True, default='')
@@ -19,6 +27,10 @@ class HasilEkstraksi(models.Model):
     evidence = models.TextField(blank=True, default='')            # kutipan dari ulasan yang mendukung
     evidence_why = models.TextField(blank=True, default='')        # kutipan yang menjadi dasar WHY (kosong bila WHY kosong)
     sentimen = models.CharField(max_length=20, blank=True, default='')
+    # Jenis kebutuhan (bug / fitur), diisi langkah klasifikasi LLM terpisah (perintah klasifikasi_jenis).
+    # Kosong = belum diklasifikasi.
+    jenis_kebutuhan = models.CharField(max_length=10, choices=JenisKebutuhan.choices, blank=True, default='',
+                                       db_index=True)
     nama_ekstraktor = models.CharField(max_length=30, blank=True, default='')
     model_llm = models.CharField(max_length=60, blank=True, default='')
     versi_prompt = models.CharField(max_length=20, blank=True, default='')
@@ -56,6 +68,37 @@ class GalatEkstraksi(models.Model):
         return f"{self.jenis} (ulasan {self.ulasan_id})"
 
 
+class ClusterQuerySet(models.QuerySet):
+    """QuerySet terpusat untuk filter domain Cluster agar views dan API tidak menyimpang."""
+
+    def dengan_jenis(self, jenis):
+        """
+        Filter cluster yang MENGANDUNG minimal satu anggota aktif (bukan DIHAPUS) berjenis `jenis`.
+        Satu .filter() memakai satu join sehingga kondisi jenis & status berlaku pada anggota yang sama.
+        """
+        return self.filter(
+            anggota_set__hasil_ekstraksi__jenis_kebutuhan=jenis,
+            anggota_set__hasil_ekstraksi__status_validasi__in=[
+                HasilEkstraksi.StatusValidasi.MENUNGGU_VALIDASI,
+                HasilEkstraksi.StatusValidasi.TERVALIDASI,
+            ],
+        ).distinct()
+
+    def untuk_aplikasi(self, package_name):
+        """Filter cluster milik satu aplikasi (mendukung fallback cluster lama tanpa kolom aplikasi, kecualikan DIHAPUS)."""
+        return self.filter(
+            Q(aplikasi__package_name=package_name)
+            | Q(
+                aplikasi__isnull=True,
+                anggota_set__hasil_ekstraksi__ulasan__aplikasi__package_name=package_name,
+                anggota_set__hasil_ekstraksi__status_validasi__in=[
+                    HasilEkstraksi.StatusValidasi.MENUNGGU_VALIDASI,
+                    HasilEkstraksi.StatusValidasi.TERVALIDASI,
+                ],
+            )
+        ).distinct()
+
+
 class Cluster(models.Model):
     class StatusCluster(models.TextChoices):
         MENUNGGU_VALIDASI = 'MENUNGGU_VALIDASI', 'Menunggu Validasi'
@@ -63,6 +106,18 @@ class Cluster(models.Model):
         SIGNIFIKAN = 'SIGNIFIKAN', 'Signifikan'
         DIABAIKAN = 'DIABAIKAN', 'Diabaikan'
 
+    JENIS_FILTER_CLUSTER = (
+        HasilEkstraksi.JenisKebutuhan.BUG,
+        HasilEkstraksi.JenisKebutuhan.FITUR,
+    )
+
+    aplikasi = models.ForeignKey(
+        'reviews.Aplikasi',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cluster_set',
+    )
     nama_topik = models.CharField(max_length=200)
     nama_topik_manual = models.BooleanField(
         default=False,
@@ -79,12 +134,60 @@ class Cluster(models.Model):
     ambang_jarak = models.FloatField(null=True, blank=True)
     rata_jarak = models.FloatField(null=True, blank=True)  # rata-rata jarak cosine antar-anggota (kohesi)
 
+    objects = ClusterQuerySet.as_manager()
+
     class Meta:
         verbose_name = 'Cluster'
         verbose_name_plural = 'Cluster'
 
     def __str__(self):
         return f"Cluster: {self.nama_topik}"
+
+    @property
+    def aplikasi_efektif(self):
+        """Kembalikan Aplikasi milik cluster ini (fallback ke representatif/anggota untuk data lama)."""
+        if self.aplikasi_id:
+            return self.aplikasi
+        if self.representatif_id and self.representatif and self.representatif.ulasan_id:
+            return self.representatif.ulasan.aplikasi
+        for ca in self.anggota_set.all():
+            he = ca.hasil_ekstraksi
+            if he and he.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS and he.ulasan_id:
+                return he.ulasan.aplikasi
+        return None
+
+    def ringkasan_jenis(self):
+        """
+        Komposisi jenis kebutuhan anggota (yang tidak DIHAPUS). `dominan` = BUG/FITUR bila salah satunya
+        >= 70% dari anggota yang sudah diklasifikasi, selain itu CAMPURAN; kosong bila belum ada yang diklasifikasi.
+        Memakai prefetch `anggota_set__hasil_ekstraksi` bila tersedia (tanpa query tambahan).
+        """
+        jk = HasilEkstraksi.JenisKebutuhan
+        hitung = Counter(
+            ca.hasil_ekstraksi.jenis_kebutuhan for ca in self.anggota_set.all()
+            if ca.hasil_ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS)
+        bug = hitung[jk.BUG]
+        fitur = hitung[jk.FITUR]
+        belum = hitung['']
+        lainnya = hitung[jk.LAINNYA]
+        n = bug + fitur
+        if not n:
+            dominan = ''
+        elif bug / n >= 0.7:
+            dominan = jk.BUG.value
+        elif fitur / n >= 0.7:
+            dominan = jk.FITUR.value
+        else:
+            dominan = 'CAMPURAN'
+        return {
+            'bug': bug,
+            'fitur': fitur,
+            'belum': belum,
+            'lainnya': lainnya,
+            'total': bug + fitur + belum + lainnya,
+            'dominan': dominan,
+            'persen_bug': round(100 * bug / n) if n else 0,
+        }
 
 
 class ClusterAnggota(models.Model):

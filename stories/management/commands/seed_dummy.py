@@ -104,11 +104,15 @@ class Command(BaseCommand):
             cluster, created = Cluster.objects.get_or_create(
                 nama_topik=spec['nama'],
                 defaults={
+                    'aplikasi': spec['app'],
                     'jumlah_anggota': spec['count'],
                     'skor_signifikansi': spec['count'],
                     'status_cluster': Cluster.StatusCluster.TERVALIDASI,
                 }
             )
+            if not created and cluster.aplikasi_id is None:
+                cluster.aplikasi = spec['app']
+                cluster.save(update_fields=['aplikasi'])
 
             # Jika sudah punya anggota sebanyak spec['count'], lewati pembuatan ulasan
             existing_count = cluster.anggota_set.count()

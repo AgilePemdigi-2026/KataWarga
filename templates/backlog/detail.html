@@ -17,7 +17,16 @@
     <section class="kw-card">
         <div class="kw-card__head" style="align-items:flex-start">
             <div style="min-width:0">
-                <p class="kw-eyebrow">Detail Backlog</p>
+                <div class="kw-inline" style="gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                    <p class="kw-eyebrow" style="margin:0">Detail Backlog</p>
+                    {% include 'partials/_app_badge.html' with app=story.cluster.aplikasi_efektif %}
+                    {% if story.sudah_disunting %}
+                    <span class="kw-badge kw-badge--accent">
+                        <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                        Edited
+                    </span>
+                    {% endif %}
+                </div>
                 <h1 class="kw-title" style="font-size:22px;margin-top:2px">User Story #{{ story.pk }}</h1>
                 <p class="kw-help" style="margin-top:4px">Cluster: {{ story.cluster.nama_topik }}</p>
             </div>
@@ -130,7 +139,10 @@
                 {% for u in ulasan_sumber %}
                 <div class="kw-review">
                     <div class="kw-review__meta">
-                        <span>{{ u.aplikasi.nama_aplikasi }} &middot; {{ u.username_reviewer|default:"Pengulas" }} &middot; {{ u.tanggal_ulasan }}</span>
+                        <span class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                            {% include 'partials/_app_badge.html' with app=u.aplikasi %}
+                            <span>{{ u.username_reviewer|default:"Pengulas" }} &middot; {{ u.tanggal_ulasan }}</span>
+                        </span>
                         <span class="kw-inline" style="gap:4px">
                             <svg aria-hidden="true" style="width:9px;height:9px"><use href="#icon-star"></use></svg>
                             {{ u.skor_bintang }}

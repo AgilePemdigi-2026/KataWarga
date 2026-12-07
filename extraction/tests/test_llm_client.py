@@ -116,3 +116,45 @@ def test_pembatas_laju_menjaga_jarak_antar_permintaan():
     k.generate_json('p', SKEMA)
     k.generate_json('p', SKEMA)
     assert tidur == [pytest.approx(6.0)]  # 60 detik / 10 RPM
+
+
+class _ErrorHTTPDetail(Exception):
+    def __init__(self, code, pesan, headers=None):
+        super().__init__(pesan)
+        self.code = code
+        if headers is not None:
+            self.response = type('R', (), {'headers': headers})()
+
+
+def test_429_kuota_harian_gagal_cepat_tanpa_retry():
+    sdk = _SdkPalsu([
+        _ErrorHTTPDetail(429, '429 RESOURCE_EXHAUSTED: EmbedContentRequestsPerDay exceeded'),
+        _Respons('{"a": "ok"}'),
+    ])
+    k = _klien(sdk, max_retry=3)
+    with pytest.raises(LLMRateLimitError, match='harian'):
+        k.generate_json('p', SKEMA)
+    assert sdk.panggilan == 1
+    assert k.tidur_dicatat == []
+
+
+def test_429_rpm_menghormati_retry_delay_dan_pesan_jelas():
+    sdk = _SdkPalsu([
+        _ErrorHTTPDetail(429, "Quota exceeded for RequestsPerMinute. Please retry in 42.5s. {'retryDelay': '42s'}"),
+        _Respons('{"a": "ok"}'),
+    ])
+    k = _klien(sdk, max_retry=2)
+    assert k.generate_json('p', SKEMA) == {'a': 'ok'}
+    assert sdk.panggilan == 2
+    assert len(k.tidur_dicatat) == 1 and k.tidur_dicatat[0] >= 42.0
+
+
+def test_429_tpm_dan_header_retry_after_dibatasi_maks():
+    sdk = _SdkPalsu([
+        _ErrorHTTPDetail(429, 'Quota exceeded for TokensPerMinute', headers={'Retry-After': '180'}),
+        _ErrorHTTPDetail(429, 'Quota exceeded for TokensPerMinute'),
+    ])
+    k = _klien(sdk, max_retry=1)
+    with pytest.raises(LLMRateLimitError, match='TPM'):
+        k.generate_json('p', SKEMA)
+    assert k.tidur_dicatat == [90.0]  # dibatasi MAKS_JEDA_RETRY_429 = 90 detik

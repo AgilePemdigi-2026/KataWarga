@@ -9,6 +9,7 @@ from accounts.models import User
 from backlog.models import BacklogItem
 from backlog.services import execution
 from backlog.services.execution import BacklogExecutionError
+from extraction.models import HasilEkstraksi
 from reviews.models import Ulasan
 from stories.services import scoring
 
@@ -33,9 +34,17 @@ def _ulasan_sumber(story):
     metrik = scoring.hitung_skor_cluster(story.cluster)
     ulasan = metrik.get('ulasan_list', [])
     if not ulasan:
-        ulasan = Ulasan.objects.filter(
-            hasil_ekstraksi_set__cluster_set__cluster=story.cluster
-        ).distinct()
+        ulasan = list(
+            Ulasan.objects.filter(
+                hasil_ekstraksi_set__cluster_set__cluster=story.cluster,
+                hasil_ekstraksi_set__status_validasi__in=[
+                    HasilEkstraksi.StatusValidasi.MENUNGGU_VALIDASI,
+                    HasilEkstraksi.StatusValidasi.TERVALIDASI,
+                ],
+            )
+            .select_related('aplikasi')
+            .distinct()
+        )
     return metrik, ulasan
 
 
@@ -51,7 +60,13 @@ def backlog_list_view(request):
     """
     backlog_items = (
         BacklogItem.objects
-        .select_related("user_story", "pengguna")
+        .select_related(
+            "user_story",
+            "user_story__cluster",
+            "user_story__cluster__aplikasi",
+            "user_story__cluster__representatif__ulasan__aplikasi",
+            "pengguna",
+        )
         .order_by("-user_story__skor_prioritas")
     )
     acting_role = _get_acting_role(request)
@@ -70,7 +85,7 @@ def backlog_detail_view(request, pk):
     """Detail item backlog, User Story, prioritas, dan ulasan sumber."""
     item = get_object_or_404(
         BacklogItem.objects.select_related(
-            'user_story', 'user_story__cluster', 'pengguna',
+            'user_story', 'user_story__cluster', 'user_story__cluster__aplikasi', 'pengguna',
         ),
         pk=pk,
     )

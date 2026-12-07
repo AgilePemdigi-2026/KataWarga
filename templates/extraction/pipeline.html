@@ -27,6 +27,7 @@
                 <svg aria-hidden="true"><use href="#icon-upload"></use></svg>
                 Impor CSV
             </a>
+            <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:bandingkan_model' %}">Bandingkan Model</a>
             <form method="post" action="{% url 'extraction:run_pipeline' %}" id="pipeline-run-form" data-pipeline-form>
                 {% csrf_token %}
                 <button type="submit" class="kw-btn kw-btn--primary" id="btn-run-pipeline">
@@ -162,12 +163,21 @@
                 {% endfor %}
             </select>
         </div>
+        <div class="kw-filter-bar__field">
+            <label class="kw-label" for="jenis">Jenis kebutuhan</label>
+            <select class="kw-select" id="jenis" name="jenis" data-auto-submit>
+                <option value="">Semua jenis</option>
+                {% for code, label in jenis_choices %}
+                <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
         <div class="kw-inline">
             <button class="kw-btn kw-btn--secondary kw-btn--sm" type="submit">
                 <svg aria-hidden="true"><use href="#icon-filter"></use></svg>
                 Terapkan
             </button>
-            {% if selected_app or selected_status or query %}
+            {% if selected_app or selected_status or selected_jenis or query %}
             <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:pipeline' %}">Reset</a>
             {% endif %}
         </div>
@@ -179,8 +189,8 @@
     <section id="hasil-cluster" class="kw-stack">
         <div class="kw-between">
             <div>
-                <h2 class="kw-section-title">Cluster Terbaru</h2>
-                <p class="kw-section-desc">Delapan cluster terakhir beserta status validasinya.</p>
+                <h2 class="kw-section-title">Cluster Terbesar</h2>
+                <p class="kw-section-desc">Delapan cluster dengan anggota terbanyak beserta status validasinya.</p>
             </div>
             <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">
                 Lihat semua cluster
@@ -198,7 +208,15 @@
                             {{ cluster.get_status_cluster_display }}
                         </span>
                     </div>
-                    <p class="kw-card__desc kw-mt-2">{{ cluster.jumlah_anggota }} ulasan anggota</p>
+                    <div class="kw-inline kw-mt-2" style="gap:6px;flex-wrap:wrap">
+                        {% with app=cluster.aplikasi_efektif %}
+                        {% if app %}
+                        {% include 'partials/_app_badge.html' with app=app %}
+                        {% endif %}
+                        {% endwith %}
+                        <span class="kw-card__desc" style="margin:0">{{ cluster.jumlah_anggota }} ulasan anggota</span>
+                    </div>
+                    <div class="kw-mt-2">{% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}</div>
                     {% with contoh=cluster.anggota_set.all|first %}
                     {% if contoh %}
                     <p class="kw-review__text" style="margin-top:8px;font-style:italic">"{{ contoh.hasil_ekstraksi.ulasan.isi_ulasan|truncatechars:130 }}"</p>
@@ -252,10 +270,7 @@
         <article class="kw-card kw-review-card kw-review-card--{% if u.status_filter == 'LOLOS' %}lolos{% elif u.status_filter == 'DIBUANG' %}dibuang{% else %}belum{% endif %}">
             <div class="kw-card__head kw-review-card__head">
                 <div class="kw-review-card__meta">
-                    <span class="kw-badge kw-badge--info">
-                        <svg aria-hidden="true"><use href="#icon-app-window"></use></svg>
-                        {{ u.aplikasi.nama_aplikasi }}
-                    </span>
+                    {% include 'partials/_app_badge.html' with app=u.aplikasi %}
                     <span class="kw-chip">
                         <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
                         {{ u.tanggal_ulasan }}
@@ -304,6 +319,7 @@
                         <div class="kw-extraction__head">
                             <p class="kw-extraction__title">Ekstraksi #{{ h.pk }}</p>
                             <div class="kw-extraction__meta">
+                                {% include 'extraction/partials/_jenis_badge.html' with h=h %}
                                 <span class="kw-badge kw-badge--neutral">
                                     Keyakinan {{ h.skor_confidence|floatformat:2 }}
                                 </span>
@@ -350,7 +366,7 @@
             </span>
             <p class="kw-empty__title">Tidak ada review yang cocok</p>
             <p class="kw-empty__text">Ubah kata kunci atau filter aplikasi/status untuk melihat review lain.</p>
-            {% if selected_app or selected_status or query %}
+            {% if selected_app or selected_status or selected_jenis or query %}
             <a class="kw-btn kw-btn--secondary kw-btn--sm kw-empty__action" href="{% url 'extraction:pipeline' %}">Reset filter</a>
             {% elif can_run %}
             <a class="kw-btn kw-btn--primary kw-btn--sm kw-empty__action" href="{% url 'reviews:import_csv' %}">Impor CSV ulasan</a>
@@ -366,13 +382,13 @@
             </p>
             <div class="kw-inline">
                 {% if page_obj.has_previous %}
-                <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">
+                <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">
                     <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
                     Sebelumnya
                 </a>
                 {% endif %}
                 {% if page_obj.has_next %}
-                <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">
+                <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">
                     Berikutnya
                     <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
                 </a>

@@ -4034,3 +4034,184 @@ html.light .kw-auth__veil {
         display: none;
     }
 }
+
+/* ==========================================================================
+   App Icon + Label Badge (SATU SEHAT, IKD, M-Pajak, dan fallback generik)
+   Sengaja memakai bentuk kotak membulat + latar netral agar kontras penuh
+   dengan pill warna semantik Prioritas (merah/kuning/hijau) & Status (biru).
+   ========================================================================== */
+.kw-app-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px 3px 4px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: #1b2436;
+    color: #f1f5f9;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.1;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html.light .kw-app-badge {
+    border-color: #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.kw-app-badge__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 2px 3px;
+    border-radius: 5px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.1);
+    flex: 0 0 auto;
+    color: #334155;
+}
+
+.kw-app-badge__logo {
+    display: block;
+    width: 14px;
+    height: 14px;
+    object-fit: contain;
+}
+
+.kw-app-badge__logo--wide {
+    width: 24px;
+    height: 13px;
+}
+
+.kw-app-badge__icon svg {
+    width: 12px;
+    height: 12px;
+}
+
+.kw-app-badge__label {
+    letter-spacing: 0.01em;
+}
+
+/* ==========================================================================
+   Inline User Story Editor & History Timeline
+   ========================================================================== */
+.kw-edit-panel {
+    border: 1px solid var(--kw-border);
+    border-radius: 12px;
+    background: var(--kw-surface-2);
+    overflow: hidden;
+}
+
+.kw-edit-panel__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--kw-text);
+    user-select: none;
+}
+
+.kw-edit-panel__summary::-webkit-details-marker {
+    display: none;
+}
+
+.kw-edit-panel[open] .kw-edit-panel__summary {
+    border-bottom: 1px solid var(--kw-border-soft);
+    background: var(--kw-surface);
+}
+
+.kw-edit-panel__body {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.kw-edit-preview {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px dashed var(--kw-accent-border);
+    background: var(--kw-accent-tint);
+}
+
+.kw-edit-preview__label {
+    margin: 0 0 3px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--kw-accent-text);
+}
+
+.kw-edit-preview__text {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--kw-text);
+    line-height: 1.5;
+}
+
+.kw-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.kw-history-item {
+    border: 1px solid var(--kw-border-soft);
+    border-radius: 11px;
+    background: var(--kw-surface-2);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kw-history-item--ai {
+    border-style: dashed;
+    border-color: var(--kw-accent-border);
+    background: var(--kw-surface);
+}
+
+.kw-history-item__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.kw-history-item__story {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--kw-text);
+    line-height: 1.5;
+}
+
+.kw-history-item__parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--kw-muted);
+}
+
+.kw-history-item__note {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--kw-text-2);
+    padding-left: 8px;
+    border-left: 2px solid var(--kw-accent-border);
+}

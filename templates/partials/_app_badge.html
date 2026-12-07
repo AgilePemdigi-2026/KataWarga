@@ -1,0 +1,1 @@
+{% if app and app.nama_aplikasi %}{% include 'partials/_app_badge_inner.html' with raw_name=app.nama_aplikasi only %}{% elif nama %}{% include 'partials/_app_badge_inner.html' with raw_name=nama only %}{% endif %}

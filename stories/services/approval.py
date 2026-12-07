@@ -1,4 +1,3 @@
-
 """
 Layanan persetujuan dan validasi User Story oleh Product Owner.
 
@@ -20,55 +19,62 @@ class ApprovalError(Exception):
 
 def setujui_user_story(user_story, validator_user=None):
     """
-    Menyetujui User Story dan menyimpannya ke backlog.
+    Menyetujui User Story dan menyimpannya ke backlog secara atomik.
 
     Alur:
-    1. Mengubah status User Story menjadi DISETUJUI.
-    2. Mencatat tanggal persetujuan dan Product Owner.
-    3. Menyimpan User Story ke BacklogItem.
-    4. Rollback seluruh transaksi jika penyimpanan gagal.
+    1. Kunci baris UserStory (select_for_update) agar tidak menimpa edit RE/PO paralel.
+    2. Tolak bila status saat ini DIABAIKAN.
+    3. Ubah status ke DISETUJUI dengan update_fields terbatas (teks WHO/WHAT/WHY aman).
+    4. Simpan ke BacklogItem (idempoten untuk FR-SIM-03); rollback penuh jika gagal.
     """
     with transaction.atomic():
-        user_story.status_persetujuan = (
-            UserStory.StatusPersetujuan.DISETUJUI
-        )
-        user_story.tanggal_persetujuan = timezone.now()
+        locked = UserStory.objects.select_for_update().get(pk=user_story.pk)
+        if locked.status_persetujuan == UserStory.StatusPersetujuan.DIABAIKAN:
+            raise ApprovalError("User Story yang sudah diabaikan tidak dapat disetujui.")
 
-        if validator_user and getattr(
-            validator_user, "is_authenticated", False
-        ):
-            user_story.pengguna = validator_user
+        if locked.status_persetujuan != UserStory.StatusPersetujuan.DISETUJUI:
+            locked.status_persetujuan = UserStory.StatusPersetujuan.DISETUJUI
+            locked.tanggal_persetujuan = timezone.now()
+            update_fields = ["status_persetujuan", "tanggal_persetujuan"]
 
-        user_story.save()
+            if validator_user and getattr(validator_user, "is_authenticated", False):
+                locked.pengguna = validator_user
+                update_fields.append("pengguna")
+
+            locked.save(update_fields=update_fields)
 
         try:
-            save_to_backlog(user_story)
+            save_to_backlog(locked)
         except Exception as exc:
             raise ApprovalError(
                 f"Gagal menyimpan User Story ke backlog: {exc}"
             ) from exc
 
-    return user_story
+    # Sinkronkan objek pemanggil agar tidak memegang state basi
+    user_story.status_persetujuan = locked.status_persetujuan
+    user_story.tanggal_persetujuan = locked.tanggal_persetujuan
+    user_story.pengguna_id = locked.pengguna_id
+    return locked
 
 
 def abaikan_user_story(user_story, alasan=""):
     """
-    Mengabaikan User Story.
+    Mengabaikan User Story secara atomik.
 
-    Mengubah status menjadi DIABAIKAN
-    dan mencatat alasan pengabaian.
+    Menolak pengabaian User Story yang sudah berstatus DISETUJUI agar tidak
+    meninggalkan BacklogItem yatim di Sprint Backlog.
     """
-    user_story.status_persetujuan = (
-        UserStory.StatusPersetujuan.DIABAIKAN
-    )
+    with transaction.atomic():
+        locked = UserStory.objects.select_for_update().get(pk=user_story.pk)
+        if locked.status_persetujuan == UserStory.StatusPersetujuan.DISETUJUI:
+            raise ApprovalError(
+                "User Story yang sudah disetujui ke backlog tidak dapat diabaikan."
+            )
 
-    user_story.alasan_diabaikan = (alasan or "").strip()
+        locked.status_persetujuan = UserStory.StatusPersetujuan.DIABAIKAN
+        locked.alasan_diabaikan = (alasan or "").strip()[:500]
+        locked.save(update_fields=["status_persetujuan", "alasan_diabaikan"])
 
-    user_story.save(
-        update_fields=[
-            "status_persetujuan",
-            "alasan_diabaikan",
-        ]
-    )
-
-    return user_story
+    user_story.status_persetujuan = locked.status_persetujuan
+    user_story.alasan_diabaikan = locked.alasan_diabaikan
+    return locked

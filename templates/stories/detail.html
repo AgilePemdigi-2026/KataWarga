@@ -21,7 +21,20 @@
             <article class="kw-card">
                 <div class="kw-card__head" style="align-items:flex-start">
                     <div style="min-width:0">
-                        <p class="kw-eyebrow" style="margin-bottom:3px">User Story #{{ story.id }}</p>
+                        <div class="kw-inline" style="gap:8px;flex-wrap:wrap;margin-bottom:5px">
+                            <p class="kw-eyebrow" style="margin:0">User Story #{{ story.id }}</p>
+                            {% include 'partials/_app_badge.html' with app=aplikasi_obj %}
+                            {% if story.sudah_disunting %}
+                            <span
+                                data-testid="edited-badge"
+                                class="kw-badge kw-badge--accent"
+                                title="{% if story.disunting_oleh %}Diedit oleh {{ story.disunting_oleh.username }}{% endif %}{% if story.tanggal_disunting %} pada {{ story.tanggal_disunting|date:'d M Y, H:i' }}{% endif %}"
+                            >
+                                <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                                Edited
+                            </span>
+                            {% endif %}
+                        </div>
                         <h1 class="kw-title" style="font-size:20px">{{ story.cluster.nama_topik }}</h1>
                         <p class="kw-subtitle" style="margin-top:4px">
                             Disusun dari cluster dengan {{ metrik.n }} ulasan unik.
@@ -74,8 +87,173 @@
                             </div>
                         </div>
                     </div>
+
+                    {% if can_edit %}
+                    <details class="kw-edit-panel" id="edit-story-panel">
+                        <summary class="kw-edit-panel__summary">
+                            <span class="kw-inline" style="gap:7px">
+                                <svg aria-hidden="true" width="15" height="15"><use href="#icon-compose"></use></svg>
+                                Edit User Story
+                            </span>
+                            <span class="kw-help" style="margin:0">Perbaiki WHO/WHAT atau kosongkan WHY · versi asli tetap tersimpan</span>
+                        </summary>
+                        <div class="kw-edit-panel__body">
+                            <div class="kw-edit-preview" aria-live="polite">
+                                <p class="kw-edit-preview__label">Pratinjau kalimat User Story</p>
+                                <p class="kw-edit-preview__text" id="edit-story-preview">{{ story.kalimat }}</p>
+                            </div>
+
+                            <form method="post" action="{% url 'stories:edit' story.id %}" class="kw-stack" style="gap:10px" id="edit-story-form">
+                                {% csrf_token %}
+                                {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+                                <div>
+                                    <label class="kw-label" for="edit-peran">WHO · Peran (wajib)</label>
+                                    <input class="kw-input" id="edit-peran" name="peran" type="text" maxlength="200" required value="{{ story.peran }}">
+                                </div>
+
+                                <div>
+                                    <label class="kw-label" for="edit-kebutuhan">WHAT · Kebutuhan (wajib)</label>
+                                    <textarea class="kw-input" id="edit-kebutuhan" name="kebutuhan" rows="2" maxlength="1000" required>{{ story.kebutuhan }}</textarea>
+                                </div>
+
+                                <div>
+                                    <div class="kw-between" style="margin-bottom:4px">
+                                        <label class="kw-label" for="edit-alasan" style="margin:0">WHY · Alasan (opsional)</label>
+                                        <button type="button" class="kw-btn kw-btn--ghost kw-btn--xs" data-clear-why>
+                                            <svg aria-hidden="true"><use href="#icon-x"></use></svg>
+                                            Kosongkan WHY
+                                        </button>
+                                    </div>
+                                    <textarea class="kw-input" id="edit-alasan" name="alasan" rows="2" maxlength="1000" placeholder="Biarkan kosong jika alasan tidak disebutkan jelas di ulasan">{{ story.alasan }}</textarea>
+                                </div>
+
+                                <div>
+                                    <label class="kw-label" for="edit-catatan">Catatan perubahan (opsional)</label>
+                                    <input class="kw-input" id="edit-catatan" name="catatan" type="text" maxlength="300" placeholder="Contoh: Hapus WHY kurang akurat dan perjelas WHAT">
+                                </div>
+
+                                <div class="kw-inline" style="gap:8px;flex-wrap:wrap">
+                                    <button class="kw-btn kw-btn--primary kw-btn--sm" type="submit">
+                                        <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+                                        Simpan Edit
+                                    </button>
+                                </div>
+                            </form>
+
+                            {% if story.sudah_disunting %}
+                            <div class="kw-divider" style="margin:2px 0"></div>
+                            <form method="post" action="{% url 'stories:pulihkan' story.id %}" class="kw-between" style="gap:8px;flex-wrap:wrap">
+                                {% csrf_token %}
+                                {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                <input type="hidden" name="ke_asli" value="1">
+                                <span class="kw-help" style="margin:0">Ingin membatalkan semua edit dan kembali ke rumusan awal AI?</span>
+                                <button class="kw-btn kw-btn--secondary kw-btn--xs" type="submit">
+                                    <svg aria-hidden="true"><use href="#icon-undo"></use></svg>
+                                    Kembalikan ke versi AI
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </details>
+                    {% endif %}
                 </div>
             </article>
+
+            {% if riwayat_edit or story.pernah_disunting %}
+            <section class="kw-card" id="riwayat-edit">
+                <div class="kw-card__head">
+                    <div>
+                        <h2 class="kw-card__title">
+                            <span class="kw-inline" style="gap:6px">
+                                <svg aria-hidden="true" width="15" height="15"><use href="#icon-history"></use></svg>
+                                Riwayat Edit
+                            </span>
+                        </h2>
+                        <p class="kw-card__desc">Semua riwayat edit dan versi asli AI tersimpan permanen. Anda dapat memulihkan versi mana saja selama belum diputuskan PO.</p>
+                    </div>
+                    <span class="kw-badge kw-badge--neutral">{{ riwayat_edit|length }} perubahan</span>
+                </div>
+                <div class="kw-card__body">
+                    <div class="kw-history-list">
+                        {% for r in riwayat_edit %}
+                        <article class="kw-history-item">
+                            <div class="kw-history-item__head">
+                                <div class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                                    <span class="kw-badge {% if r.aksi == 'PULIHKAN' %}kw-badge--info{% else %}kw-badge--accent{% endif %}">
+                                        Versi #{{ r.versi }} · {% if r.aksi == 'PULIHKAN' %}Dipulihkan{% else %}Edited{% endif %}
+                                    </span>
+                                    <span class="kw-help" style="margin:0">
+                                        {{ r.pengguna.username|default:"Sistem" }} · {{ r.tanggal|date:"d M Y, H:i" }}
+                                    </span>
+                                </div>
+                                {% if forloop.first and story.sudah_disunting %}
+                                <span class="kw-badge kw-badge--success">Versi aktif</span>
+                                {% elif r.peran_sesudah == story.peran and r.kebutuhan_sesudah == story.kebutuhan and r.alasan_sesudah == story.alasan %}
+                                {% elif can_edit %}
+                                <form method="post" action="{% url 'stories:pulihkan' story.id %}">
+                                    {% csrf_token %}
+                                    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                    <input type="hidden" name="versi_id" value="{{ r.pk }}">
+                                    <button class="kw-btn kw-btn--secondary kw-btn--xs" type="submit">
+                                        <svg aria-hidden="true"><use href="#icon-undo"></use></svg>
+                                        Pulihkan versi ini
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            <p class="kw-history-item__story">“{{ r.kalimat_sesudah }}”</p>
+                            <div class="kw-history-item__parts">
+                                <span><strong>WHO:</strong> {{ r.peran_sesudah }}</span>
+                                <span>·</span>
+                                <span><strong>WHAT:</strong> {{ r.kebutuhan_sesudah }}</span>
+                                <span>·</span>
+                                <span><strong>WHY:</strong> {{ r.alasan_sesudah|default:"(kosong)" }}</span>
+                            </div>
+                            {% if r.catatan %}
+                            <p class="kw-history-item__note">{{ r.catatan }}</p>
+                            {% endif %}
+                        </article>
+                        {% endfor %}
+
+                        <article class="kw-history-item kw-history-item--ai">
+                            <div class="kw-history-item__head">
+                                <div class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                                    <span class="kw-badge kw-badge--neutral">
+                                        <svg aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+                                        Versi Asli (AI)
+                                    </span>
+                                    <span class="kw-help" style="margin:0">
+                                        Disusun {{ story.tanggal_disusun|date:"d M Y, H:i" }}
+                                    </span>
+                                </div>
+                                {% if not story.sudah_disunting %}
+                                <span class="kw-badge kw-badge--success">Versi aktif</span>
+                                {% elif can_edit %}
+                                <form method="post" action="{% url 'stories:pulihkan' story.id %}">
+                                    {% csrf_token %}
+                                    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                    <input type="hidden" name="ke_asli" value="1">
+                                    <button class="kw-btn kw-btn--secondary kw-btn--xs" type="submit">
+                                        <svg aria-hidden="true"><use href="#icon-undo"></use></svg>
+                                        Kembalikan ke versi AI
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            <p class="kw-history-item__story">“{{ story.kalimat_asli }}”</p>
+                            <div class="kw-history-item__parts">
+                                <span><strong>WHO:</strong> {{ story.peran_asli|default:story.peran }}</span>
+                                <span>·</span>
+                                <span><strong>WHAT:</strong> {{ story.kebutuhan_asli|default:story.kebutuhan }}</span>
+                                <span>·</span>
+                                <span><strong>WHY:</strong> {{ story.alasan_asli|default:"(kosong)" }}</span>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
 
             <section class="kw-card">
                 <div class="kw-card__head">
@@ -121,14 +299,11 @@
                 <div class="kw-card__body">
                     <div class="kw-scrollbar">
                         {% for u in ulasan_sumber %}
-                        {% with h=u.hasil_ekstraksi_set.all|first %}
+                        {% with h=u.ekstraksi_cluster %}
                         <article class="kw-evidence-review">
                             <div class="kw-evidence-review__head">
                                 <div class="kw-inline" style="gap:6px;flex-wrap:wrap;min-width:0">
-                                    <span class="kw-chip">
-                                        <svg aria-hidden="true"><use href="#icon-app-window"></use></svg>
-                                        {{ u.aplikasi.nama_aplikasi|default:"Aplikasi" }}
-                                    </span>
+                                    {% include 'partials/_app_badge.html' with app=u.aplikasi %}
                                     <span class="kw-help" style="margin:0">
                                         {{ u.username_reviewer|default:"Pengulas" }} · {{ u.tanggal_ulasan }}
                                     </span>
@@ -168,6 +343,12 @@
                 </div>
                 <div class="kw-card__body kw-stack" style="gap:12px">
                     <div class="kw-detail-list">
+                        {% if aplikasi_obj %}
+                        <div class="kw-detail-list__row">
+                            <span class="kw-detail-list__label">Aplikasi</span>
+                            <span class="kw-detail-list__value">{% include 'partials/_app_badge.html' with app=aplikasi_obj %}</span>
+                        </div>
+                        {% endif %}
                         <div class="kw-detail-list__row">
                             <span class="kw-detail-list__label">Status story</span>
                             <span class="kw-detail-list__value">
@@ -208,7 +389,7 @@
                             <span class="kw-detail-list__label">Frekuensi · sentimen</span>
                             <span class="kw-detail-list__value">{{ metrik.f }} · {{ metrik.s }}</span>
                         </div>
-                        {% with h=ulasan_sumber.0.hasil_ekstraksi_set.all|first %}
+                        {% with h=ulasan_sumber.0.ekstraksi_cluster %}
                         {% if h %}
                         <div class="kw-detail-list__row">
                             <span class="kw-detail-list__label">Keyakinan sampel</span>
@@ -220,6 +401,14 @@
                             <span class="kw-detail-list__label">Disusun</span>
                             <span class="kw-detail-list__value">{{ story.tanggal_disusun|date:"d M Y, H:i" }}</span>
                         </div>
+                        {% if story.sudah_disunting %}
+                        <div class="kw-detail-list__row">
+                            <span class="kw-detail-list__label">Terakhir diedit</span>
+                            <span class="kw-detail-list__value">
+                                {{ story.disunting_oleh.username|default:"Editor" }} · {{ story.tanggal_disunting|date:"d M Y, H:i" }}
+                            </span>
+                        </div>
+                        {% endif %}
                         {% if story.tanggal_persetujuan %}
                         <div class="kw-detail-list__row">
                             <span class="kw-detail-list__label">Diputuskan</span>
@@ -287,8 +476,11 @@
                     <div class="kw-banner kw-banner--warning" style="margin:0">
                         <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
                         <p style="margin:0">
-                            User Story ini menunggu keputusan Product Owner.
-                            Peran Anda hanya dapat melihat detail.
+                            {% if can_edit %}
+                            User Story ini menunggu keputusan Product Owner. Anda dapat mengedit teks WHO/WHAT/WHY sebelum diputuskan.
+                            {% else %}
+                            User Story ini menunggu keputusan Product Owner. Peran Anda hanya dapat melihat detail.
+                            {% endif %}
                         </p>
                     </div>
                 </div>
@@ -297,4 +489,35 @@
         </aside>
     </div>
 </div>
+{% if can_edit %}
+<script>
+(function () {
+    var peran = document.getElementById('edit-peran');
+    var kebutuhan = document.getElementById('edit-kebutuhan');
+    var alasan = document.getElementById('edit-alasan');
+    var preview = document.getElementById('edit-story-preview');
+    var clearBtn = document.querySelector('[data-clear-why]');
+    if (!peran || !kebutuhan || !alasan || !preview) return;
+
+    function updatePreview() {
+        var w = peran.value.trim() || '...';
+        var t = kebutuhan.value.trim() || '...';
+        var y = alasan.value.trim();
+        preview.textContent = 'Sebagai ' + w + ', saya ingin ' + t + (y ? ', supaya ' + y : '');
+    }
+
+    peran.addEventListener('input', updatePreview);
+    kebutuhan.addEventListener('input', updatePreview);
+    alasan.addEventListener('input', updatePreview);
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+            alasan.value = '';
+            updatePreview();
+            alasan.focus();
+        });
+    }
+})();
+</script>
+{% endif %}
 {% endblock %}

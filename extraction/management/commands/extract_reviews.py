@@ -52,30 +52,41 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         _siapkan_log_file()
+        if opts['batch_llm'] is not None and opts['batch_llm'] < 1:
+            raise CommandError('--batch-llm harus minimal 1.')
+        if opts['batch_size'] is not None and opts['batch_size'] < 1:
+            raise CommandError('--batch-size harus minimal 1.')
+        if opts['limit'] is not None and opts['limit'] < 0:
+            raise CommandError('--limit tidak boleh negatif.')
+        batch_llm_lama = settings.EXTRACTION.get('batch_llm')
         if opts['batch_llm']:
             settings.EXTRACTION['batch_llm'] = opts['batch_llm']
         try:
-            ekstraktor = registry.get_ekstraktor(opts['extractor'])
-        except ValueError as exc:
-            raise CommandError(str(exc))
+            try:
+                ekstraktor = registry.get_ekstraktor(opts['extractor'])
+            except ValueError as exc:
+                raise CommandError(str(exc))
 
-        if opts['ulangi_tanpa_kebutuhan'] and not opts['dry_run']:
-            from reviews.models import Ulasan
-            qs = Ulasan.objects.filter(alasan_filter=Ulasan.AlasanFilter.TANPA_KEBUTUHAN,
-                                       hasil_ekstraksi_set__isnull=True)
-            if opts['app']:
-                qs = qs.filter(aplikasi__package_name__in=opts['app'])
-            n = qs.update(status_filter=Ulasan.StatusFilter.LOLOS, alasan_filter='')
-            self.stdout.write(f'{n} ulasan "tanpa kebutuhan" dibuka kembali.')
+            if opts['ulangi_tanpa_kebutuhan'] and not opts['dry_run']:
+                from reviews.models import Ulasan
+                qs = Ulasan.objects.filter(alasan_filter=Ulasan.AlasanFilter.TANPA_KEBUTUHAN,
+                                           hasil_ekstraksi_set__isnull=True)
+                if opts['app']:
+                    qs = qs.filter(aplikasi__package_name__in=opts['app'])
+                n = qs.update(status_filter=Ulasan.StatusFilter.LOLOS, alasan_filter='')
+                self.stdout.write(f'{n} ulasan "tanpa kebutuhan" dibuka kembali.')
 
-        r = runner.ekstrak_ulasan_baru(
-            ekstraktor,
-            batas=opts['limit'],
-            aplikasi_pkg=opts['app'] or None,
-            batch_size=opts['batch_size'] or settings.EXTRACTION['batch_size'],
-            dry_run=opts['dry_run'],
-            bintang_min=opts['bintang_min'], bintang_maks=opts['bintang_maks'],
-        )
+            r = runner.ekstrak_ulasan_baru(
+                ekstraktor,
+                batas=opts['limit'],
+                aplikasi_pkg=opts['app'] or None,
+                batch_size=opts['batch_size'] or settings.EXTRACTION['batch_size'],
+                dry_run=opts['dry_run'],
+                bintang_min=opts['bintang_min'], bintang_maks=opts['bintang_maks'],
+            )
+        finally:
+            if opts['batch_llm'] and batch_llm_lama is not None:
+                settings.EXTRACTION['batch_llm'] = batch_llm_lama
         logger.info('ekstraktor=%s diproses=%s hasil=%s tanpa_hasil=%s gagal=%s dry_run=%s',
                     ekstraktor.nama, r.diproses, r.hasil, r.tanpa_hasil, r.gagal, opts['dry_run'])
         self.stdout.write(self.style.SUCCESS(
