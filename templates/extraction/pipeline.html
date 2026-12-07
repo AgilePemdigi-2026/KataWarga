@@ -166,7 +166,7 @@
         <div class="kw-filter-bar__field">
             <label class="kw-label" for="jenis">Jenis kebutuhan</label>
             <select class="kw-select" id="jenis" name="jenis" data-auto-submit>
-                <option value="">Bug &amp; Fitur</option>
+                <option value="">Semua jenis</option>
                 {% for code, label in jenis_choices %}
                 <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
@@ -189,8 +189,8 @@
     <section id="hasil-cluster" class="kw-stack">
         <div class="kw-between">
             <div>
-                <h2 class="kw-section-title">Cluster Terbaru</h2>
-                <p class="kw-section-desc">Delapan cluster terakhir beserta status validasinya.</p>
+                <h2 class="kw-section-title">Cluster Terbesar</h2>
+                <p class="kw-section-desc">Delapan cluster dengan anggota terbanyak beserta status validasinya.</p>
             </div>
             <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">
                 Lihat semua cluster
@@ -208,7 +208,15 @@
                             {{ cluster.get_status_cluster_display }}
                         </span>
                     </div>
-                    <p class="kw-card__desc kw-mt-2">{{ cluster.jumlah_anggota }} ulasan anggota</p>
+                    <div class="kw-inline kw-mt-2" style="gap:6px;flex-wrap:wrap">
+                        {% with app=cluster.aplikasi_efektif %}
+                        {% if app %}
+                        {% include 'partials/_app_badge.html' with app=app %}
+                        {% endif %}
+                        {% endwith %}
+                        <span class="kw-card__desc" style="margin:0">{{ cluster.jumlah_anggota }} ulasan anggota</span>
+                    </div>
+                    <div class="kw-mt-2">{% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}</div>
                     {% with contoh=cluster.anggota_set.all|first %}
                     {% if contoh %}
                     <p class="kw-review__text" style="margin-top:8px;font-style:italic">"{{ contoh.hasil_ekstraksi.ulasan.isi_ulasan|truncatechars:130 }}"</p>
@@ -262,10 +270,7 @@
         <article class="kw-card kw-review-card kw-review-card--{% if u.status_filter == 'LOLOS' %}lolos{% elif u.status_filter == 'DIBUANG' %}dibuang{% else %}belum{% endif %}">
             <div class="kw-card__head kw-review-card__head">
                 <div class="kw-review-card__meta">
-                    <span class="kw-badge kw-badge--info">
-                        <svg aria-hidden="true"><use href="#icon-app-window"></use></svg>
-                        {{ u.aplikasi.nama_aplikasi }}
-                    </span>
+                    {% include 'partials/_app_badge.html' with app=u.aplikasi %}
                     <span class="kw-chip">
                         <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
                         {{ u.tanggal_ulasan }}

@@ -16,34 +16,13 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from extraction.services import evaluasi as ev
 from reviews.models import Ulasan
 
-KOLOM = ['review_id', 'aplikasi', 'package_name', 'skor_bintang', 'isi_ulasan', 'ada_kebutuhan', 'who', 'what', 'why',
-         'catatan']
-BUCKET = (('rendah', (1, 2)), ('sedang', (3, 3)), ('tinggi', (4, 5)))
-
-
-def muat_devset(path):
-    if not path.exists():
-        return set()
-    return {baris.split('\t', 1)[1] for baris in path.read_text(encoding='utf-8').splitlines() if '\t' in baris}
-
-
-def ambil_sampel(daftar, jumlah, rng, seimbang):
-    if len(daftar) <= jumlah:
-        return list(daftar)
-    if not seimbang:
-        return rng.sample(daftar, jumlah)
-    per = {n: [u for u in daftar if lo <= u.skor_bintang <= hi] for n, (lo, hi) in BUCKET}
-    hasil, sisa = [], jumlah
-    for i, (nama, _) in enumerate(BUCKET):
-        kuota = min(len(per[nama]), -(-sisa // (len(BUCKET) - i)))  # bagi rata sisa; bucket kecil habis semua
-        hasil += rng.sample(per[nama], kuota)
-        sisa -= kuota
-    if sisa > 0:  # bucket kecil: isi sisa dari ulasan yang belum terambil
-        ambil = {u.pk for u in hasil}
-        hasil += rng.sample([u for u in daftar if u.pk not in ambil], sisa)
-    return hasil
+KOLOM = ev.KOLOM_ANOTASI
+BUCKET = ev.BUCKET_BINTANG
+muat_devset = ev.muat_devset
+ambil_sampel = ev.ambil_sampel_ulasan
 
 
 class Command(BaseCommand):
@@ -58,13 +37,15 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true')
 
     def handle(self, *args, **opts):
+        if opts['per_aplikasi'] < 1:
+            raise CommandError('--per-aplikasi harus minimal 1.')
         dasar = Path(settings.BASE_DIR) / 'data'
         dev_path = Path(opts['devset']) if opts['devset'] else dasar / 'devset_review_ids.txt'
         if not dev_path.exists():
             self.stderr.write(self.style.WARNING(
                 f'{dev_path} tidak ditemukan: tidak ada ulasan yang dikecualikan. Jalankan catat_devset dulu '
                 'bila prompt sudah disetel pada data ini.'))
-        dev = muat_devset(dev_path)
+        dev = ev.muat_devset(dev_path)
         rng = random.Random(opts['seed'])
         terpilih, ringkas = [], []
         pkgs = list(Ulasan.objects.values_list('aplikasi__package_name', flat=True).distinct().order_by(
@@ -74,7 +55,7 @@ class Command(BaseCommand):
                 aplikasi__package_name=pkg, status_filter=Ulasan.StatusFilter.LOLOS, review_id__isnull=False,
             ).exclude(review_id__in=dev).select_related('aplikasi').order_by('review_id'))
             kand = [u for u in kand if u.review_id]
-            pilih = ambil_sampel(kand, opts['per_aplikasi'], rng, opts['strata_bintang'] == 'seimbang')
+            pilih = ev.ambil_sampel_ulasan(kand, opts['per_aplikasi'], rng, opts['strata_bintang'] == 'seimbang')
             if len(pilih) < opts['per_aplikasi']:
                 self.stderr.write(self.style.WARNING(
                     f'{pkg}: hanya {len(pilih)} kandidat (diminta {opts["per_aplikasi"]}); tambah scraping.'))
@@ -90,8 +71,14 @@ class Command(BaseCommand):
         keluar.parent.mkdir(parents=True, exist_ok=True)
         with open(keluar, 'w', encoding='utf-8-sig', newline='') as f:
             w = csv.writer(f, delimiter=';')
-            w.writerow(KOLOM)
+            w.writerow(ev.KOLOM_ANOTASI)
             for u in terpilih:
-                w.writerow([u.review_id, u.aplikasi.nama_aplikasi, u.aplikasi.package_name, u.skor_bintang,
-                            ' '.join(u.isi_ulasan.split()), '', '', '', '', ''])
+                w.writerow([
+                    ev.aman_csv(u.review_id),
+                    ev.aman_csv(u.aplikasi.nama_aplikasi),
+                    ev.aman_csv(u.aplikasi.package_name),
+                    u.skor_bintang,
+                    ev.aman_csv(' '.join(u.isi_ulasan.split())),
+                    '', '', '', '', '',
+                ])
         self.stdout.write(self.style.SUCCESS(f'{len(terpilih)} ulasan ditulis ke {keluar}'))

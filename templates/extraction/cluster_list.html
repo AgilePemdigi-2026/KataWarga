@@ -35,6 +35,15 @@
 
     <form method="get" action="{% url 'extraction:cluster_list' %}" class="kw-filter-bar">
         <div class="kw-filter-bar__field">
+            <label class="kw-label" for="aplikasi">Aplikasi</label>
+            <select class="kw-select" id="aplikasi" name="aplikasi" data-auto-submit>
+                <option value="">Semua aplikasi</option>
+                {% for app in apps %}
+                <option value="{{ app.package_name }}" {% if selected_app == app.package_name %}selected{% endif %}>{{ app.nama_aplikasi }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="kw-filter-bar__field">
             <label class="kw-label" for="status">Status cluster</label>
             <select class="kw-select" id="status" name="status" data-auto-submit>
                 <option value="">Semua status</option>
@@ -66,7 +75,7 @@
                 <svg aria-hidden="true"><use href="#icon-filter"></use></svg>
                 Terapkan
             </button>
-            {% if selected_status or selected_jenis or selected_ukuran %}
+            {% if selected_app or selected_status or selected_jenis or selected_ukuran %}
             <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset</a>
             {% endif %}
         </div>
@@ -81,6 +90,11 @@
                     <p class="kw-eyebrow" style="margin-bottom:2px">Cluster #{{ cluster.pk }}</p>
                     <h2 class="kw-card__title" style="font-size:15px">{{ cluster.nama_topik }}</h2>
                     <div class="kw-inline kw-text-xs" style="margin-top:7px">
+                        {% with app=cluster.aplikasi_efektif %}
+                        {% if app %}
+                        {% include 'partials/_app_badge.html' with app=app %}
+                        {% endif %}
+                        {% endwith %}
                         <span class="kw-chip">
                             <svg aria-hidden="true"><use href="#icon-users"></use></svg>
                             {{ cluster.jumlah_anggota }} anggota
@@ -161,20 +175,22 @@
             {% if selected_jenis %}
             <p class="kw-empty__title">Tidak ada cluster dengan jenis ini</p>
             <p class="kw-empty__text">
-                Tidak ada cluster yang anggotanya berjenis {% if selected_jenis == 'BUG' %}Pelaporan Bug{% else %}Request Fitur{% endif %}.
-                Pastikan anggota cluster sudah diklasifikasi (<code>python manage.py klasifikasi_jenis</code>) dan cluster memiliki anggota.
-                {% if selected_status %}Filter status juga dapat menyebabkan hasil kosong.{% endif %}
+                Belum ada cluster yang anggotanya terklasifikasi sebagai {% if selected_jenis == 'BUG' %}Pelaporan Bug{% else %}Request Fitur{% endif %}{% if selected_app or selected_status or selected_ukuran %} pada kombinasi filter saat ini{% endif %}.
+            </p>
+            {% elif selected_app or selected_status or selected_ukuran %}
+            <p class="kw-empty__title">Tidak ada cluster yang cocok</p>
+            <p class="kw-empty__text">
+                Tidak ada cluster yang memenuhi kombinasi filter yang dipilih saat ini.
             </p>
             {% else %}
             <p class="kw-empty__title">Belum ada cluster</p>
             <p class="kw-empty__text">
                 Jalankan ekstraksi dan clustering dari halaman Extraction Pipeline.
-                {% if selected_status %}Filter status saat ini juga dapat menyebabkan hasil kosong.{% endif %}
             </p>
             {% endif %}
             <div class="kw-actions" style="justify-content:center">
                 <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:pipeline' %}">Buka Extraction Pipeline</a>
-                {% if selected_status or selected_jenis or selected_ukuran %}
+                {% if selected_app or selected_status or selected_jenis or selected_ukuran %}
                 <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset filter</a>
                 {% endif %}
             </div>
@@ -187,13 +203,13 @@
         <p class="kw-help" style="margin:0">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
         <div class="kw-inline">
             {% if page_obj.has_previous %}
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
                 <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
                 Sebelumnya
             </a>
             {% endif %}
             {% if page_obj.has_next %}
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.next_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
                 Berikutnya
                 <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
             </a>

@@ -4,8 +4,8 @@ Layanan penyusunan user story dari cluster tervalidasi (§6.3, FR-USR-01 s/d 10)
 import re
 from collections import defaultdict, Counter
 from django.db import transaction
-from extraction.models import Cluster
-from stories.models import UserStory
+from extraction.models import Cluster, HasilEkstraksi
+from stories.models import UserStory, _format_kalimat
 from stories.services import scoring
 
 
@@ -55,15 +55,36 @@ def pilih_elemen_representatif(ekstraksi_list, field_name):
 
 
 def cari_aplikasi_terbanyak(cluster):
-    """Cari nama aplikasi dengan ulasan terbanyak di cluster untuk fallback who (§6.3, FR-USR-04)."""
+    """Cari nama aplikasi cluster untuk fallback who (§6.3, FR-USR-04)."""
+    if getattr(cluster, 'aplikasi_id', None) and cluster.aplikasi:
+        return cluster.aplikasi.nama_aplikasi
     counter = Counter()
     for anggota in cluster.anggota_set.select_related('hasil_ekstraksi__ulasan__aplikasi'):
         ekstraksi = anggota.hasil_ekstraksi
-        if ekstraksi and ekstraksi.ulasan and ekstraksi.ulasan.aplikasi:
+        if (
+            ekstraksi
+            and ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS
+            and ekstraksi.ulasan
+            and ekstraksi.ulasan.aplikasi
+        ):
             counter[ekstraksi.ulasan.aplikasi.nama_aplikasi] += 1
     if counter:
         return counter.most_common(1)[0][0]
     return 'terkait'
+
+
+def _representatif_aktif(cluster):
+    """Kembalikan `cluster.representatif` bila tersedia, aktif (bukan DIHAPUS), dan memiliki WHAT."""
+    if not cluster.representatif_id:
+        return None
+    rep = cluster.representatif
+    if (
+        rep is None
+        or rep.status_validasi == HasilEkstraksi.StatusValidasi.DIHAPUS
+        or not (rep.teks_what or '').strip()
+    ):
+        return None
+    return rep
 
 
 def susun_kalimat(who, what, why):
@@ -71,10 +92,7 @@ def susun_kalimat(who, what, why):
     Format: 'Sebagai {who}, saya ingin {what}, supaya {why}'.
     Jika why kosong: hilangkan ', supaya ...'.
     """
-    kalimat = f"Sebagai {who}, saya ingin {what}"
-    if why:
-        kalimat += f", supaya {why}"
-    return kalimat
+    return _format_kalimat(who, what, why)
 
 
 @transaction.atomic
@@ -101,16 +119,26 @@ def compose_cluster(cluster):
         cluster.save(update_fields=['skor_signifikansi', 'status_cluster'])
         return None
 
-    # Ambil semua hasil ekstraksi anggota cluster
-    ekstraksi_list = [
-        anggota.hasil_ekstraksi
-        for anggota in cluster.anggota_set.select_related('hasil_ekstraksi')
-        if anggota.hasil_ekstraksi
-    ]
+    # Pakai daftar hasil ekstraksi aktif yang sudah dimuat oleh scoring (tanpa query ganda)
+    ekstraksi_list = metrik.get('ekstraksi_list')
+    if ekstraksi_list is None:
+        ekstraksi_list = [
+            anggota.hasil_ekstraksi
+            for anggota in cluster.anggota_set.select_related('hasil_ekstraksi')
+            if anggota.hasil_ekstraksi
+            and anggota.hasil_ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS
+        ]
 
-    who = pilih_elemen_representatif(ekstraksi_list, 'teks_who')
-    what = pilih_elemen_representatif(ekstraksi_list, 'teks_what')
-    why = pilih_elemen_representatif(ekstraksi_list, 'teks_why')
+    # Prioritaskan anggota representatif (terdekat ke centroid cluster) agar WHO/WHAT/WHY utuh dan konsisten.
+    rep = _representatif_aktif(cluster)
+    if rep is not None:
+        what = rep.teks_what.strip()
+        who = (rep.teks_who or '').strip() or pilih_elemen_representatif(ekstraksi_list, 'teks_who')
+        why = (rep.teks_why or '').strip()
+    else:
+        who = pilih_elemen_representatif(ekstraksi_list, 'teks_who')
+        what = pilih_elemen_representatif(ekstraksi_list, 'teks_what')
+        why = pilih_elemen_representatif(ekstraksi_list, 'teks_why')
 
     # Fallback who jika kosong (FR-USR-04)
     if not who:
@@ -126,6 +154,9 @@ def compose_cluster(cluster):
         peran=who,
         kebutuhan=what,
         alasan=why,
+        peran_asli=who,
+        kebutuhan_asli=what,
+        alasan_asli=why,
         skor_prioritas=metrik['skor'],
         kategori_prioritas=metrik['kategori'],
         status_persetujuan=UserStory.StatusPersetujuan.MENUNGGU_PERSETUJUAN,

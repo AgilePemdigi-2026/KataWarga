@@ -1,4 +1,5 @@
 """Uji penamaan cluster oleh LLM: aturan aman (manual/tervalidasi dilewati), idempoten, kegagalan, kuota."""
+import json
 from io import StringIO
 
 from django.core.management import call_command
@@ -22,8 +23,8 @@ class Klien:
             raise self.galat
         if self.jawab:
             return self.jawab(prompt)
-        ids = [b.split('\n')[0].replace('id: ', '').strip() for b in prompt.split('\n\n')[1:]]
-        return {'hasil': [{'id': i, 'nama': f'Kode EFIN tidak terkirim {i}'} for i in ids]}
+        daftar = json.loads(prompt.split('\n', 1)[1])
+        return {'hasil': [{'id': o['id'], 'nama': f"Kode EFIN tidak terkirim {o['id']}"} for o in daftar]}
 
 
 class Dasar(TestCase):
@@ -92,8 +93,8 @@ class TestNamaCluster(Dasar):
             n['i'] += 1
             if n['i'] == 1:
                 raise ValueError('rusak')
-            ids = [x.split('\n')[0].replace('id: ', '').strip() for x in prompt.split('\n\n')[1:]]
-            return {'hasil': [{'id': i, 'nama': 'Login gagal berulang kali'} for i in ids]}
+            daftar = json.loads(prompt.split('\n', 1)[1])
+            return {'hasil': [{'id': o['id'], 'nama': 'Login gagal berulang kali'} for o in daftar]}
         r = nc.namai_cluster(Klien(jawab=jawab), batch=1)
         self.assertEqual((r.diganti, r.gagal), (1, 1))
 

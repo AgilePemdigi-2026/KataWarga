@@ -7,7 +7,8 @@ from django.core.management import call_command
 from django.test import TestCase, Client
 from django.urls import reverse
 from accounts.models import User
-from extraction.models import Cluster
+from extraction.models import Cluster, ClusterAnggota, HasilEkstraksi
+from reviews.models import Aplikasi, Ulasan
 from stories.models import UserStory
 from stories.services import scoring, composer, approval
 
@@ -71,6 +72,80 @@ class ScoringAndComposerTestCase(TestCase):
         story_second = composer.compose_cluster(self.cluster_150)
         self.assertEqual(story_first.id, story_second.id)
         self.assertEqual(UserStory.objects.filter(cluster=self.cluster_150).count(), 1)
+
+    def test_composer_prioritaskan_representatif_aktif_dan_abaikan_dihapus(self):
+        app = Aplikasi.objects.create(nama_aplikasi='M-Pajak', package_name='id.go.pajak.test')
+        ekstraksi = []
+        for i in range(6):
+            u = Ulasan.objects.create(
+                aplikasi=app, isi_ulasan=f'ulasan login {i}', tanggal_ulasan='2026-10-01', skor_bintang=1
+            )
+            if i == 0:
+                he = HasilEkstraksi.objects.create(
+                    ulasan=u, teks_who='wajib pajak', teks_what='melakukan login dengan stabil',
+                    teks_why='dapat melapor SPT', skor_confidence=0.60,
+                    status_validasi=HasilEkstraksi.StatusValidasi.TERVALIDASI,
+                )
+            elif i == 5:
+                # Anggota DIHAPUS tidak boleh masuk skor atau story meskipun confidence lebih tinggi
+                he = HasilEkstraksi.objects.create(
+                    ulasan=u, teks_who='spammer', teks_what='teks ngawur dihapus',
+                    teks_why='alasan ngawur', skor_confidence=0.99,
+                    status_validasi=HasilEkstraksi.StatusValidasi.DIHAPUS,
+                )
+            else:
+                he = HasilEkstraksi.objects.create(
+                    ulasan=u, teks_who='pengguna', teks_what=f'keluhan panjang acak {i}',
+                    teks_why='alasan tidak terkait', skor_confidence=0.90,
+                    status_validasi=HasilEkstraksi.StatusValidasi.TERVALIDASI,
+                )
+            ekstraksi.append(he)
+
+        c = Cluster.objects.create(
+            nama_topik='Kesalahan sistem saat proses login',
+            jumlah_anggota=5,
+            status_cluster=Cluster.StatusCluster.TERVALIDASI,
+            representatif=ekstraksi[0],
+        )
+        for he in ekstraksi:
+            ClusterAnggota.objects.create(cluster=c, hasil_ekstraksi=he)
+
+        story = composer.compose_cluster(c)
+        self.assertIsNotNone(story)
+        # Skor hanya menghitung 5 ulasan aktif (anggota DIHAPUS ke-6 dikecualikan)
+        self.assertEqual(c.skor_signifikansi, 5)
+        # Mengambil WHO/WHAT/WHY utuh dari representatif meski anggota lain ber-confidence lebih tinggi
+        self.assertEqual(story.peran, 'wajib pajak')
+        self.assertEqual(story.kebutuhan, 'melakukan login dengan stabil')
+        self.assertEqual(story.alasan, 'dapat melapor SPT')
+
+    def test_composer_fallback_bila_representatif_dihapus(self):
+        app = Aplikasi.objects.create(nama_aplikasi='IKD', package_name='gov.dukcapil.test')
+        ekstraksi = []
+        for i in range(6):
+            u = Ulasan.objects.create(
+                aplikasi=app, isi_ulasan=f'ulasan otp {i}', tanggal_ulasan='2026-10-01', skor_bintang=1
+            )
+            status = HasilEkstraksi.StatusValidasi.DIHAPUS if i == 0 else HasilEkstraksi.StatusValidasi.TERVALIDASI
+            he = HasilEkstraksi.objects.create(
+                ulasan=u, teks_who='warga',
+                teks_what='teks dihapus' if i == 0 else 'menerima kode OTP tepat waktu',
+                teks_why='', skor_confidence=0.80, status_validasi=status,
+            )
+            ekstraksi.append(he)
+
+        c = Cluster.objects.create(
+            nama_topik='Kendala OTP',
+            jumlah_anggota=5,
+            status_cluster=Cluster.StatusCluster.TERVALIDASI,
+            representatif=ekstraksi[0],  # representatif berstatus DIHAPUS
+        )
+        for he in ekstraksi:
+            ClusterAnggota.objects.create(cluster=c, hasil_ekstraksi=he)
+
+        story = composer.compose_cluster(c)
+        self.assertIsNotNone(story)
+        self.assertEqual(story.kebutuhan, 'menerima kode OTP tepat waktu')
 
 
 class SusunViewTestCase(TestCase):

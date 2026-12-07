@@ -43,13 +43,20 @@
         {% for item in backlog_items %}
         <article class="kw-card">
             <div class="kw-card__head" style="align-items:flex-start">
-                <div class="kw-inline" style="gap:7px">
+                <div class="kw-inline" style="gap:7px;flex-wrap:wrap">
+                    {% include 'partials/_app_badge.html' with app=item.user_story.cluster.aplikasi_efektif %}
                     <span class="kw-badge {% if item.user_story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif item.user_story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
                         Prioritas {{ item.user_story.get_kategori_prioritas_display }}
                     </span>
                     <span class="kw-badge {% if item.status_eksekusi == 'SELESAI' %}kw-badge--success{% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}kw-badge--info{% else %}kw-badge--accent{% endif %}">
                         {{ item.get_status_eksekusi_display }}
                     </span>
+                    {% if item.user_story.sudah_disunting %}
+                    <span class="kw-badge kw-badge--accent">
+                        <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                        Edited
+                    </span>
+                    {% endif %}
                 </div>
                 <span class="kw-chip" title="Skor prioritas">
                     <svg aria-hidden="true"><use href="#icon-chart"></use></svg>

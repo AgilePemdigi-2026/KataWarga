@@ -5,7 +5,8 @@
     {% elif j.dominan == 'FITUR' %}<span class="kw-badge kw-badge--info">Dominan fitur</span>
     {% elif j.dominan == 'CAMPURAN' %}<span class="kw-badge kw-badge--warning">Campuran</span>
     {% elif j.total == 0 %}<span class="kw-badge kw-badge--neutral" title="Cluster ini tidak memiliki anggota, jadi jenisnya tidak dapat ditentukan">Tanpa anggota</span>
-    {% else %}<span class="kw-badge kw-badge--neutral" title="Jalankan: python manage.py klasifikasi_jenis">Belum diklasifikasi</span>{% endif %}
-    {% if j.bug or j.fitur %}<span class="kw-text-xs">{{ j.bug }} bug · {{ j.fitur }} fitur{% if j.belum %} · {{ j.belum }} belum{% endif %}</span>{% endif %}
+    {% elif j.lainnya and not j.belum %}<span class="kw-badge kw-badge--neutral" title="Seluruh anggota berlabel umum (bukan kebutuhan spesifik)">Umum</span>
+    {% else %}<span class="kw-badge kw-badge--neutral" title="Jalankan ekstraksi dan klasifikasi dari halaman Extraction Pipeline">Belum diklasifikasi</span>{% endif %}
+    {% if j.bug or j.fitur or j.lainnya %}<span class="kw-text-xs">{{ j.bug }} bug · {{ j.fitur }} fitur{% if j.lainnya %} · {{ j.lainnya }} umum{% endif %}{% if j.belum %} · {{ j.belum }} belum{% endif %}</span>{% endif %}
 </span>
 {% endwith %}

@@ -9,9 +9,9 @@ scrape → **filter** (aturan; alasan dibuang disimpan di `Ulasan.alasan_filter`
 ## 2. Penyedia LLM
 | Penyedia | Ekstraktor | Env | Catatan |
 |---|---|---|---|
-| Gemini (utama) | `--extractor gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_RPM=12` | batch 50 ulasan/permintaan |
+| Gemini (utama) | `--extractor gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_RPM=10` | batch 50 ulasan/permintaan; default UI dikendalikan `EXTRACTION_EKSTRAKTOR` |
 | LLM kampus (opsional) | `--extractor kampus` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL=gemma4:12b`, `LLM_TIMEOUT=180`, `LLM_BATCH=15` | hanya terjangkau dari aplikasi yang di-deploy di server kampus |
-Embedding: `EMBED_PROVIDER=gemini` (default, `gemini-embedding-001`, 768 dim). Server kampus belum punya model embedding.
+Embedding: `EMBED_PROVIDER=gemini` (default, `gemini-embedding-001`, 768 dim; default ramah free tier `CLUSTER_BATCH_EMBED=50`, `CLUSTER_EMBED_JEDA=35` agar tidak menabrak batas ~100 RPM; di Tier 1 dapat diset `100` dan `0`). Server kampus belum punya model embedding.
 
 ## 3. Kalibrasi ambang clustering (gemini-embedding-001, 101 hasil ekstraksi)
 | ambang | cluster | singleton | terbesar | silhouette |
@@ -25,10 +25,10 @@ Embedding: `EMBED_PROVIDER=gemini` (default, `gemini-embedding-001`, 768 dim). S
 | 0.18 | 2 | 1 | 100 | 0.230 (degenerasi) |
 | 0.20 | 1 | 0 | 101 | – |
 
-Dipilih **0.10**. Pada 0.12 cluster terbesar menjadi kumpulan umum (pendaftaran akun, melihat identitas, tanpa bukti fisik) dan
-"verifikasi data" bercampur dengan "unduh data". Kelemahan 0.10: 16 singleton yang seharusnya bergabung dan wakil cluster
-kecil yang terlalu spesifik; analis dapat menggabung/menolak. Ambang pada artikel acuan (0.5) tidak dapat dipakai karena
-bergantung pada model embedding. Opsi `--pusatkan` (kurangi vektor rata-rata) tersedia; kalibrasi ulang bila dipakai.
+Kalibrasi awal tanpa pemusatan memilih **0.10** (kelemahan: 16 singleton yang seharusnya bergabung).
+Pada Sprint 3 terbaru, default diubah menjadi **pemusatan embedding aktif (`CLUSTER_PUSATKAN=1`) + ambang `0.6` (`CLUSTER_AMBANG=0.6`)** setelah label `LAINNYA` dipisahkan dari clustering, dan pengelompokan **dipisahkan per `Aplikasi`** (1 `Cluster` = 1 `Aplikasi`; lihat `GLOSSARY.md`) agar kebutuhan tim pengembang SATU SEHAT, IKD, dan M-Pajak tidak pernah tercampur.
+Embedding teks `WHAT` yang identik lintas aplikasi tetap di-embed sekali (cache bersama) untuk menghemat kuota.
+Nilai default dikelola di `config/settings/base.py` dan `.env.example`, dan tetap dapat ditimpa via `--threshold` / `--pusatkan` atau env.
 
 ## 4. API JSON (`/api/v1/`)
 Semua respons: `{"status": "success"|"error", "data": ..., "error": null|{"code","message"}, "meta": {...}}`.
@@ -38,13 +38,13 @@ Autentikasi sesi Django; POST wajib `X-CSRFToken` dan body JSON. Peran: RE dan A
 |---|---|---|
 | GET | `/ringkasan/` | hitungan per tahap |
 | GET | `/ulasan/?aplikasi=&filter=` | ulasan + status 4 tahap |
-| GET | `/ekstraksi/?status=&aplikasi=&cluster=` | daftar user story (WHO/WHAT/WHY) |
+| GET | `/ekstraksi/?status=&aplikasi=&cluster=&jenis=` | daftar user story (WHO/WHAT/WHY) |
 | GET | `/ekstraksi/<id>/` | detail + evidence + ulasan asli |
 | GET | `/ekstraksi/<id>/riwayat/` | jejak validasi (siapa, kapan, lama → baru) |
 | POST | `/ekstraksi/<id>/setujui/` | `{"catatan"?}` |
 | POST | `/ekstraksi/<id>/tolak/` | `{"alasan"?}` |
 | POST | `/ekstraksi/<id>/perbaiki/` | `{"who"?, "what"?, "why"?, "catatan"?}` |
-| GET | `/cluster/?status=` , `/cluster/<id>/` | daftar / detail + anggota |
+| GET | `/cluster/?aplikasi=&status=&jenis=&ukuran_min=` , `/cluster/<id>/` | daftar / detail + anggota (urut terbesar dulu; 1 cluster = 1 aplikasi) |
 | POST | `/cluster/<id>/setujui/` , `/tolak/` | validasi cluster |
 
 Paginasi: `?halaman=&ukuran=` (maks. 100); metadata di `meta`. Kode galat: `tidak_login` 401, `akses_ditolak` 403,
@@ -83,30 +83,31 @@ berurutan). Baris `Relevance` kosong dianggap belum dianotasi. WHO "User"/"user"
 
     python manage.py impor_anotasi --file mentah/m-pajak_baari.csv --acuan mentah/id_go_pajak_djp_Sakha.csv --keluar data/anotasi/baari_1.csv
 
-## 6. Jenis kebutuhan: bug atau fitur
+## 6. Jenis kebutuhan: bug, fitur, atau lainnya
 
-Setiap hasil ekstraksi diberi `jenis_kebutuhan`: `BUG` (pelaporan bug) atau `FITUR` (request fitur). Penentuannya
-oleh LLM pada langkah terpisah, sehingga prompt ekstraksi v5 tidak berubah (versi prompt klasifikasi: `j1`).
+Setiap hasil ekstraksi diberi `jenis_kebutuhan`: `BUG` (pelaporan bug), `FITUR` (request fitur), atau `LAINNYA` (bukan kebutuhan spesifik). Penentuannya
+oleh LLM pada langkah terpisah, sehingga prompt ekstraksi v5 tidak berubah (versi prompt klasifikasi saat ini: `j2`, menggantikan `j1`).
 
 - Batasan: BUG = fungsi yang seharusnya ada gagal/error/macet/lambat/hasil salah. FITUR = sesuatu yang belum
   ada atau perubahan alur/aturan/desain yang diminta. Keluhan "susah/ribet" tanpa kegagalan teknis dihitung FITUR.
 - Perintah: `python manage.py klasifikasi_jenis [--limit N] [--batch 30] [--provider kampus] [--ulangi] [--dry-run]`.
   Idempoten (hanya yang berlabel kosong), tahan gagal per kelompok, berhenti rapi saat kuota habis.
-  Tombol "Jalankan Pipeline" di UI memanggilnya otomatis setelah ekstraksi dan sebelum clustering.
-- Cluster: `ringkasan_jenis()` = jumlah bug/fitur/belum + `dominan` (BUG/FITUR bila >= 70% dari yang berlabel,
-  selain itu CAMPURAN). Clustering sendiri tidak berubah (tetap berdasarkan kemiripan WHAT).
-- UI: badge jenis pada tiap ekstraksi (pipeline, detail cluster, validasi), komposisi pada tiap cluster, dan filter
-  "Jenis kebutuhan" (Bug & Fitur / Pelaporan Bug / Request Fitur) di halaman pipeline dan clustering.
+  Tombol "Jalankan Ekstraksi" di UI memanggilnya otomatis setelah ekstraksi dan sebelum clustering.
+- Cluster: `ringkasan_jenis()` = `{bug, fitur, belum, lainnya, total, dominan, persen_bug}` dengan `dominan` (BUG/FITUR bila >= 70% dari anggota BUG+FITUR,
+  selain itu CAMPURAN). Clustering sendiri tetap berdasarkan kemiripan WHAT.
+- UI: badge jenis pada tiap ekstraksi (pipeline, detail cluster, validasi), komposisi pada tiap cluster (pipeline, daftar cluster, detail cluster, validasi),
+  filter "Jenis kebutuhan" (Semua jenis / Pelaporan Bug / Request Fitur / Bukan Kebutuhan Spesifik di pipeline; Bug & Fitur / Pelaporan Bug / Request Fitur di clustering),
+  serta filter ukuran (`?ukuran=2|5|10`) dan urutan cluster terbesar dulu.
   Filter cluster memakai aturan "mengandung": cluster campuran muncul di kedua filter.
-- API: `jenis` pada ekstraksi (BUG/FITUR/null) dan cluster ({bug, fitur, belum, dominan, persen_bug});
-  `?jenis=BUG|FITUR` pada `/api/v1/ekstraksi/` dan `/api/v1/cluster/`; hitungan di `/api/v1/ringkasan/`.
-- Evaluasi: tambahkan kolom `jenis` (bug/fitur) pada anotasi bila ingin melaporkan akurasinya.
+- API: `jenis` pada ekstraksi (`BUG`/`FITUR`/`LAINNYA`/`null`) dan cluster (`{bug, fitur, belum, lainnya, total, dominan, persen_bug}`);
+  `?jenis=BUG|FITUR|LAINNYA` pada `/api/v1/ekstraksi/`; `?jenis=BUG|FITUR` dan `?ukuran_min=<N>` pada `/api/v1/cluster/`; hitungan di `/api/v1/ringkasan/`.
+- Evaluasi akurasi kolom `jenis` pada `evaluasi_ekstraksi` direncanakan untuk iterasi berikutnya (belum dihitung di `evaluasi.py`).
 - Label ketiga `LAINNYA` (prompt `j2`): pujian, ucapan terima kasih, atau permintaan yang terlalu umum
   ("bagus semoga bermanfaat", "tolong diperbaiki secepatnya"). Hasil berlabel LAINNYA tidak diikutkan ke
-  clustering (baik pembentukan biasa maupun `--bangun-ulang`/`--sweep`), tidak muncul di filter cluster, tetapi
+  clustering (embedding maupun TF-IDF, termasuk `--bangun-ulang`/`--sweep`), tidak muncul di filter cluster (UI maupun API), tetapi
   tetap ada dan bisa difilter di halaman Pipeline (badge "Umum") untuk diperiksa. Prompt ekstraksi v5 tidak berubah.
   Label lama (prompt `j1`) tidak otomatis berubah: jalankan `python manage.py klasifikasi_jenis --ulangi` sekali
-  (sekitar 32 panggilan untuk 950 hasil), lalu `cluster_reviews --threshold 0.6 --pusatkan --bangun-ulang`.
+  (sekitar 32 panggilan untuk 950 hasil), lalu `cluster_reviews --bangun-ulang` (default `0.6` + `--pusatkan`).
 
 ## 7. Menyambungkan LLM kampus (server Aorus) dan membandingkan model
 
@@ -115,13 +116,13 @@ Sumber: `docs/server-aorus.md` di repo dosen. Ringkas: Ollama (OpenAI-compatible
 (tidak dari laptop/internet). Model default yang disarankan `gemma4:12b`; alternatif `qwen3.5:9b`. Belum ada
 model embedding, jadi `EMBED_PROVIDER` tetap `gemini`. Hindari batch ribuan request tanpa koordinasi dosen.
 
-Environment variable di Coolify (nilai diset dosen/admin):
+Environment variable di Coolify (nilai diset dosen/admin; default kode: `LLM_TIMEOUT=180`, `LLM_BATCH=15`, bisa diturunkan mis. `120`/`5` saat beban GPU tinggi):
 
-    LLM_BASE_URL=http://192.168.88.217:11434/v1
+    LLM_BASE_URL=http://<host-ai-server>:11434/v1
     LLM_API_KEY=ollama
     LLM_MODEL=gemma4:12b
-    LLM_TIMEOUT=120
-    LLM_BATCH=5
+    LLM_TIMEOUT=180
+    LLM_BATCH=15
 
 Pengujian dan perbandingan:
 
@@ -140,6 +141,6 @@ cluster (12 cluster per permintaan, PII disamarkan) lalu menulis nama topik 3-8 
 - Hanya cluster **Menunggu Validasi** yang namanya **bukan hasil edit manual** (`nama_topik_manual=False`).
 - Bawaan idempoten: hanya cluster yang masih bernama heuristik. `--ulangi` menamai ulang semua yang memenuhi syarat.
 - Nama tak layak (kosong, satu kata) ditolak dan nama lama dipertahankan; kuota habis menghentikan dengan aman.
-- Dijalankan otomatis setelah clustering oleh tombol "Jalankan Pipeline" (kegagalan hanya memunculkan peringatan).
+- Dijalankan otomatis setelah clustering oleh tombol "Jalankan Ekstraksi" (kegagalan hanya memunculkan peringatan).
 - Setelah `cluster_reviews --bangun-ulang`: `python manage.py namai_cluster` (sekitar 22 panggilan untuk 262 cluster).
   Opsi: `--dry-run`, `--limit`, `--batch`, `--provider kampus`.

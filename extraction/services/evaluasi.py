@@ -14,14 +14,23 @@ Metode (mengikuti artikel acuan Prasetya et al., JISEBI 2026, dengan penyesuaian
 Modul ini fungsi murni (tanpa basis data) agar mudah diuji dan diulang.
 """
 import csv
+import io
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 
 AMBANG_TOKEN = 0.5
 AMBANG_COSINE = 0.7
 
+KOLOM_ANOTASI = [
+    'review_id', 'aplikasi', 'package_name', 'skor_bintang', 'isi_ulasan',
+    'ada_kebutuhan', 'who', 'what', 'why', 'catatan',
+]
+BUCKET_BINTANG = (('rendah', (1, 2)), ('sedang', (3, 3)), ('tinggi', (4, 5)))
+
 _RE_NON_KATA = re.compile(r'[^\w\s]', re.UNICODE)
+_AWALAN_FORMULA_CSV = ('=', '+', '-', '@', '\t', '\r')
 _YA = {'ya', 'y', 'ada', '1', 'true', 'yes'}
 _TIDAK = {'tidak', 't', 'n', 'no', '0', 'false', 'tidak ada'}
 _ALIAS = {
@@ -33,6 +42,48 @@ _ALIAS = {
     'why': ('why', 'mengapa', 'kenapa'),
     'ada_kebutuhan': ('ada_kebutuhan', 'ada kebutuhan', 'kebutuhan', 'relevance', 'relevansi'),
 }
+
+
+def aman_csv(nilai):
+    """Netralkan prefiks formula Excel (=, +, -, @, tab, CR) pada ekspor CSV."""
+    if nilai is None:
+        return ''
+    if isinstance(nilai, (int, float)):
+        return nilai
+    teks = str(nilai)
+    if teks and teks[0] in _AWALAN_FORMULA_CSV:
+        return "'" + teks
+    return teks
+
+
+def _lepas_prefiks_csv(teks):
+    """Lepas satu tanda petik penetral bila sel berasal dari ekspor `aman_csv`."""
+    if len(teks) >= 2 and teks[0] == "'" and teks[1] in _AWALAN_FORMULA_CSV:
+        return teks[1:]
+    return teks
+
+
+def _buka_pembaca_csv(path):
+    """Baca CSV UTF-8/BOM dengan deteksi delimiter dan dukungan field multibaris (StringIO)."""
+    teks = Path(path).read_text(encoding='utf-8-sig')
+    try:
+        dialek = csv.Sniffer().sniff(teks[:4096], delimiters=';,\t')
+    except csv.Error:
+        dialek = csv.excel
+    return csv.DictReader(io.StringIO(teks, newline=''), dialect=dialek)
+
+
+def baca_csv_dict(path):
+    """Baca CSV menjadi list[dict] dengan key huruf kecil; kolom ekstra (key None) diabaikan aman."""
+    pembaca = _buka_pembaca_csv(path)
+    hasil = []
+    for baris in pembaca:
+        hasil.append({
+            k.strip().lower().lstrip('\ufeff'): _lepas_prefiks_csv((v or '').strip())
+            for k, v in baris.items()
+            if k is not None and isinstance(v, (str, type(None)))
+        })
+    return hasil
 
 
 def who_baku(teks):
@@ -81,25 +132,32 @@ class Pencocok:
                 self._vek[k] = list(v)
         return len(baru)
 
-    def skor(self, a, b):
+    def _skor_rinci(self, a, b):
         na, nb = normalisasi(a), normalisasi(b)
         if not na or not nb:
-            return 0.0
+            return 0.0, None
         if na == nb:
-            return 1.0
-        s = token_f1(na, nb)
-        if s < self.ambang_token and self._vek.get(na) is not None and self._vek.get(nb) is not None:
-            c = cosine(self._vek[na], self._vek[nb])
-            if c >= self.ambang_cosine:
-                s = max(s, c)
-        return s
+            return 1.0, 1.0
+        f1 = token_f1(na, nb)
+        cos = None
+        if self._vek.get(na) is not None and self._vek.get(nb) is not None:
+            cos = cosine(self._vek[na], self._vek[nb])
+        return f1, cos
+
+    def skor(self, a, b):
+        f1, cos = self._skor_rinci(a, b)
+        if f1 < self.ambang_token and cos is not None and cos >= self.ambang_cosine:
+            return max(f1, cos)
+        return f1
 
     def cocok(self, a, b):
-        s = self.skor(a, b)
-        return s >= self.ambang_token or (self.embedder is not None and s >= self.ambang_cosine)
+        f1, cos = self._skor_rinci(a, b)
+        if f1 >= self.ambang_token:
+            return True
+        return self.embedder is not None and cos is not None and cos >= self.ambang_cosine
 
 
-# --------------------------------------------------------------------------- anotasi
+# --------------------------------------------------------------------------- anotasi & impor
 @dataclass
 class Anotasi:
     review_id: str
@@ -108,41 +166,57 @@ class Anotasi:
     objek: list = field(default_factory=list)  # list[{'who','what','why'}]; kosong = tanpa kebutuhan
 
 
+@dataclass
+class RingkasanImporAnotasi:
+    baris: list = field(default_factory=list)
+    belum: int = 0
+    tak_ketemu: int = 0
+    kembar: int = 0
+
+
+@dataclass
+class HasilBandingAnotasi:
+    bersama: int
+    belum_a: int
+    belum_b: int
+    kappa: float
+    sepakat_what: int
+    kedua_ada: int
+    selisih: list  # list[(review_id, jenis_selisih, Anotasi A, Anotasi B)]
+
+
 def _petakan_kolom(header):
-    norm = {h.strip().lower().lstrip('﻿'): h for h in header}
+    norm = {h.strip().lower().lstrip('\ufeff'): h for h in header if h is not None}
     return {baku: next((norm[a] for a in alias if a in norm), None) for baku, alias in _ALIAS.items()}
 
 
 def muat_anotasi(path):
     """
-    Baca CSV anotasi (delimiter ; , atau tab terdeteksi otomatis). Format panjang: satu baris per kebutuhan;
-    ulasan dengan beberapa kebutuhan memakai `review_id` yang sama pada beberapa baris. Ulasan TANPA kebutuhan:
-    baris dengan `what` kosong dan `ada_kebutuhan` = tidak. Baris `what` kosong tanpa penanda dianggap BELUM
-    dianotasi dan dilewati. Mengembalikan (dict review_id -> Anotasi, jumlah_belum_dianotasi).
+    Baca CSV anotasi (delimiter ; , atau tab terdeteksi otomatis; mendukung teks multibaris).
+    Format panjang: satu baris per kebutuhan; ulasan dengan beberapa kebutuhan memakai `review_id`
+    yang sama pada beberapa baris. Ulasan TANPA kebutuhan: `ada_kebutuhan` = tidak. Baris `what`
+    kosong tanpa penanda dianggap BELUM dianotasi dan dilewati.
+    Mengembalikan (dict review_id -> Anotasi, jumlah_belum_dianotasi).
     """
-    with open(path, encoding='utf-8-sig', newline='') as f:
-        teks = f.read()
-    try:
-        dialek = csv.Sniffer().sniff(teks[:4096], delimiters=';,\t')
-    except csv.Error:
-        dialek = csv.excel
-    pembaca = csv.DictReader(teks.splitlines(), dialect=dialek)
+    pembaca = _buka_pembaca_csv(path)
     kol = _petakan_kolom(pembaca.fieldnames or [])
     if not kol['review_id'] or not kol['what']:
         raise ValueError(f"{path}: kolom wajib 'review_id' dan 'what' tidak ditemukan "
                          f"(kolom ada: {pembaca.fieldnames}).")
-    ambil = lambda r, k: (r.get(kol[k]) or '').strip() if kol[k] else ''  # noqa: E731
+    ambil = lambda r, k: _lepas_prefiks_csv((r.get(kol[k]) or '').strip()) if kol[k] else ''  # noqa: E731
     hasil, belum, tegas_tanpa = {}, set(), set()
     for r in pembaca:
         rid = ambil(r, 'review_id')
         if not rid:
             continue
         a = hasil.setdefault(rid, Anotasi(rid, ambil(r, 'isi_ulasan'), ambil(r, 'aplikasi')))
+        tanda = ambil(r, 'ada_kebutuhan').lower()
+        if tanda in _TIDAK:
+            tegas_tanpa.add(rid)
+            continue
         what = ambil(r, 'what')
         if what:
             a.objek.append({'who': ambil(r, 'who'), 'what': what, 'why': ambil(r, 'why')})
-        elif ambil(r, 'ada_kebutuhan').lower() in _TIDAK:
-            tegas_tanpa.add(rid)
     final = {}
     for rid, a in hasil.items():
         if a.objek or rid in tegas_tanpa:
@@ -150,6 +224,176 @@ def muat_anotasi(path):
         else:
             belum.add(rid)
     return final, len(belum)
+
+
+def _kunci_ulasan(teks):
+    return re.sub(r'\s+', ' ', (teks or '').strip().lower())
+
+
+def muat_devset(path):
+    p = Path(path)
+    if not p.exists():
+        return set()
+    return {baris.split('\t', 1)[1] for baris in p.read_text(encoding='utf-8').splitlines() if '\t' in baris}
+
+
+def ambil_sampel_ulasan(daftar, jumlah, rng, seimbang):
+    if jumlah < 1:
+        raise ValueError('Jumlah sampel per aplikasi harus minimal 1.')
+    if len(daftar) <= jumlah:
+        return list(daftar)
+    if not seimbang:
+        return rng.sample(daftar, jumlah)
+    per = {n: [u for u in daftar if lo <= u.skor_bintang <= hi] for n, (lo, hi) in BUCKET_BINTANG}
+    hasil, sisa = [], jumlah
+    for i, (nama, _) in enumerate(BUCKET_BINTANG):
+        kuota = min(len(per[nama]), -(-sisa // (len(BUCKET_BINTANG) - i)))  # bagi rata sisa; bucket kecil habis semua
+        hasil += rng.sample(per[nama], kuota)
+        sisa -= kuota
+    if sisa > 0:  # bucket kecil: isi sisa dari ulasan yang belum terambil
+        ambil = {u.pk for u in hasil}
+        hasil += rng.sample([u for u in daftar if u.pk not in ambil], sisa)
+    return hasil
+
+
+def _nilai_kolom(baris, kandidat_nama):
+    for nama in kandidat_nama:
+        if baris.get(nama):
+            return baris[nama]
+    return ''
+
+
+def impor_anotasi_csv(path_file, path_acuan_list=()):
+    """
+    Konversi CSV anotasi format bebas ke format baku evaluasi.
+    - Menangani field multibaris, kolom berlebih, alias kolom acuan (`isi_ulasan`/`ulasan`, `aplikasi`/`nama_aplikasi`).
+    - Memvalidasi `ada and not what` SEBELUM mengambil entri antrean acuan.
+    - Mendukung baris lanjutan (multi-kebutuhan untuk ulasan yang sama) meski file tidak punya `review_id`.
+    """
+    baris = baca_csv_dict(path_file)
+    acuan = [r for f in path_acuan_list for r in baca_csv_dict(f)]
+    if not baris or not any(k in baris[0] for k in _ALIAS['isi_ulasan']):
+        raise ValueError("Kolom 'isi_ulasan' tidak ditemukan di --file.")
+    if acuan and not any(k in acuan[0] for k in _ALIAS['isi_ulasan']):
+        raise ValueError("Kolom 'isi_ulasan' tidak ditemukan di --acuan.")
+
+    kolom_rel = next((k for k in _ALIAS['ada_kebutuhan'] if k in baris[0]), None)
+    if not kolom_rel:
+        raise ValueError("Kolom 'Relevance' tidak ditemukan.")
+
+    antrean = defaultdict(list)  # ulasan kembar dipakai berurutan sesuai urutan file
+    for r in acuan:
+        rid_acuan = _nilai_kolom(r, _ALIAS['review_id'])
+        teks_acuan = _nilai_kolom(r, _ALIAS['isi_ulasan'])
+        if rid_acuan and teks_acuan:
+            antrean[_kunci_ulasan(teks_acuan)].append(r)
+
+    ringkas = RingkasanImporAnotasi()
+    terakhir = None  # (kunci_teks, review_id, meta) untuk baris multi-kebutuhan berurutan
+    for r in baris:
+        rel = r.get(kolom_rel, '').lower()
+        if rel not in _YA | _TIDAK:
+            ringkas.belum += 1
+            continue
+        ada = rel in _YA
+        what = _nilai_kolom(r, _ALIAS['what'])
+        if ada and not what:
+            ringkas.belum += 1
+            continue
+
+        isi = _nilai_kolom(r, _ALIAS['isi_ulasan'])
+        kunci = _kunci_ulasan(isi)
+        meta = {}
+        rid = _nilai_kolom(r, _ALIAS['review_id'])
+        if not rid:
+            kand = antrean.get(kunci)
+            if kand:
+                if len(kand) > 1:
+                    ringkas.kembar += 1
+                meta = kand.pop(0)
+                rid = _nilai_kolom(meta, _ALIAS['review_id'])
+            elif terakhir and terakhir[0] == kunci and ada:
+                # Baris lanjutan untuk ulasan yang sama (multi-kebutuhan) saat file tanpa review_id
+                _, rid, meta = terakhir
+            else:
+                ringkas.tak_ketemu += 1
+                continue
+        terakhir = (kunci, rid, meta)
+        aplikasi = (
+            _nilai_kolom(meta, ('aplikasi', 'nama_aplikasi'))
+            or _nilai_kolom(r, ('aplikasi', 'nama_aplikasi'))
+        )
+        ringkas.baris.append({
+            'review_id': rid,
+            'aplikasi': aplikasi,
+            'package_name': meta.get('package_name') or r.get('package_name', ''),
+            'skor_bintang': meta.get('skor_bintang') or r.get('skor_bintang', ''),
+            'isi_ulasan': isi,
+            'ada_kebutuhan': 'ya' if ada else 'tidak',
+            'who': _nilai_kolom(r, _ALIAS['who']) if ada else '',
+            'what': what if ada else '',
+            'why': _nilai_kolom(r, _ALIAS['why']) if ada else '',
+            'catatan': '',
+        })
+    return ringkas
+
+
+def _who_cocok(a, b, pencocok):
+    if not a and not b:
+        return True
+    if bool(a) != bool(b):
+        return False
+    return who_baku(a) == who_baku(b) or pencocok.cocok(a, b)
+
+
+def _why_cocok(a, b, pencocok):
+    if not a and not b:
+        return True
+    if bool(a) != bool(b):
+        return False
+    return pencocok.cocok(a, b)
+
+
+def bandingkan_anotasi_data(path_a, path_b, pencocok=None):
+    """Hitung kappa Cohen, kesepakatan WHAT, dan daftar selisih (termasuk isi WHY & who_baku)."""
+    a, belum_a = muat_anotasi(path_a)
+    b, belum_b = muat_anotasi(path_b)
+    bersama = sorted(set(a) & set(b))
+    if not bersama:
+        raise ValueError('Tidak ada review_id yang dianotasi oleh kedua anotator.')
+    pencocok = pencocok or Pencocok()
+    label_a = ['ada' if a[r].objek else 'tidak' for r in bersama]
+    label_b = ['ada' if b[r].objek else 'tidak' for r in bersama]
+    kappa = cohen_kappa(label_a, label_b)
+    selisih, sepakat_what, kedua_ada = [], 0, 0
+    for r in bersama:
+        ga, gb = a[r].objek, b[r].objek
+        if bool(ga) != bool(gb):
+            jenis = 'kebutuhan_beda'
+        else:
+            pas = pasangkan(ga, gb, pencocok)
+            if ga:
+                kedua_ada += 1
+                sepakat_what += len(pas) == len(ga) == len(gb)
+            jenis = '' if len(pas) == len(ga) == len(gb) else 'what_beda'
+            if not jenis:
+                for i, j in pas:
+                    if not _who_cocok(ga[i]['who'], gb[j]['who'], pencocok) or not _why_cocok(
+                        ga[i]['why'], gb[j]['why'], pencocok
+                    ):
+                        jenis = 'who_why_beda'
+                        break
+        if jenis:
+            selisih.append((r, jenis, a[r], b[r]))
+    return HasilBandingAnotasi(
+        bersama=len(bersama),
+        belum_a=belum_a,
+        belum_b=belum_b,
+        kappa=kappa,
+        sepakat_what=sepakat_what,
+        kedua_ada=kedua_ada,
+        selisih=selisih,
+    )
 
 
 # --------------------------------------------------------------------------- penilaian
@@ -231,4 +475,4 @@ def cohen_kappa(a, b):
     po = sum(x == y for x, y in zip(a, b)) / n
     ca, cb = Counter(a), Counter(b)
     pe = sum((ca[k] / n) * (cb[k] / n) for k in set(ca) | set(cb))
-    return 1.0 if pe == 1 else round((po - pe) / (1 - pe), 4)
+    return 1.0 if abs(1.0 - pe) < 1e-12 else round((po - pe) / (1 - pe), 4)

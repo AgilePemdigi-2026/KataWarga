@@ -35,9 +35,14 @@ class EmbedderPalsu(ce.Embedder):
 
 @pytest.fixture(autouse=True)
 def _pengaturan_bawaan(settings):
-    """Kunci pengaturan clustering ke nilai bawaan: test tidak boleh bergantung pada CLUSTER_AMBANG /
-    CLUSTER_PUSATKAN di .env pengembang (mis. 0.6 + pemusatan, yang mengubah geometri vektor uji)."""
-    settings.CLUSTERING = {**getattr(settings, 'CLUSTERING', {}), 'ambang_embedding': 0.10, 'pusatkan': False}
+    """Kunci pengaturan clustering ke nilai uji cepat: test tidak boleh bergantung pada CLUSTER_AMBANG /
+    CLUSTER_PUSATKAN / CLUSTER_EMBED_JEDA di default/.env pengembang."""
+    settings.CLUSTERING = {
+        **getattr(settings, 'CLUSTERING', {}),
+        'ambang_embedding': 0.10,
+        'pusatkan': False,
+        'jeda_embedding_detik': 0.0,
+    }
 
 
 @pytest.fixture

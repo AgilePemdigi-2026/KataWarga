@@ -3,6 +3,7 @@ Layanan perhitungan skor prioritas dan kategori user story (§7, TBD-02).
 Rumus murni dan deterministik berdasarkan konfigurasi settings.STORY_SCORING.
 """
 from django.conf import settings
+from extraction.models import HasilEkstraksi
 from stories.models import UserStory
 
 
@@ -70,18 +71,26 @@ def hitung_skor_cluster(cluster, config=None):
     batas_tinggi = cfg.get('batas_tinggi', 70)
     batas_sedang = cfg.get('batas_sedang', 35)
 
-    # Ambil ulasan unik melalui ClusterAnggota -> HasilEkstraksi -> Ulasan
-    # Menggunakan dict berdasarkan ulasan_id agar deduplikasi pasti dan mengambil skor bintang
+    # Ambil ulasan unik melalui ClusterAnggota -> HasilEkstraksi -> Ulasan (+ Aplikasi)
+    # Menggunakan dict berdasarkan ulasan_id agar deduplikasi pasti dan menghindari N+1 di detail view.
     ulasan_map = {}
-    for anggota in cluster.anggota_set.select_related('hasil_ekstraksi__ulasan'):
+    ekstraksi_aktif = []
+    for anggota in cluster.anggota_set.select_related('hasil_ekstraksi__ulasan__aplikasi'):
         ekstraksi = anggota.hasil_ekstraksi
-        if ekstraksi and ekstraksi.ulasan:
+        if (
+            ekstraksi
+            and ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS
+            and ekstraksi.ulasan
+        ):
+            ekstraksi_aktif.append(ekstraksi)
             u = ekstraksi.ulasan
             if u.id not in ulasan_map:
+                u.ekstraksi_cluster = ekstraksi
                 ulasan_map[u.id] = u
 
     n = len(ulasan_map)
     cluster.skor_signifikansi = n
+    ulasan_list = list(ulasan_map.values())
 
     if n < min_ulasan:
         return {
@@ -92,10 +101,11 @@ def hitung_skor_cluster(cluster, config=None):
             'skor': 0.0,
             'kategori': UserStory.LevelPrioritas.RENDAH,
             'bintang_list': [],
-            'ulasan_list': [],
+            'ulasan_list': ulasan_list,
+            'ekstraksi_list': ekstraksi_aktif,
         }
 
-    bintang_list = [u.skor_bintang for u in ulasan_map.values()]
+    bintang_list = [u.skor_bintang for u in ulasan_list]
     f = hitung_frekuensi(n, n_ref)
     s = hitung_sentimen(bintang_list)
     skor = round(bobot_f * f + bobot_s * s, 2)
@@ -109,5 +119,6 @@ def hitung_skor_cluster(cluster, config=None):
         'skor': skor,
         'kategori': kategori,
         'bintang_list': bintang_list,
-        'ulasan_list': list(ulasan_map.values()),
+        'ulasan_list': ulasan_list,
+        'ekstraksi_list': ekstraksi_aktif,
     }

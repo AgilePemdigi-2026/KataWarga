@@ -24,13 +24,20 @@
     <article class="kw-card kw-cluster-card">
         <div class="kw-card__head kw-cluster-card__head">
             <div style="min-width:0">
-                <div class="kw-inline" style="gap:6px">
+                <div class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                    {% include 'partials/_app_badge.html' with app=story.aplikasi_obj nama=story.aplikasi_label %}
                     <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
                         Prioritas {{ story.get_kategori_prioritas_display }}
                     </span>
                     <span class="kw-badge {% if story.status_persetujuan == 'DISETUJUI' %}kw-badge--success{% elif story.status_persetujuan == 'DIABAIKAN' %}kw-badge--neutral{% else %}kw-badge--info{% endif %}">
                         {{ story.get_status_persetujuan_display }}
                     </span>
+                    {% if story.sudah_disunting %}
+                    <span class="kw-badge kw-badge--accent">
+                        <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                        Edited
+                    </span>
+                    {% endif %}
                 </div>
                 <h2 class="kw-card__title kw-mt-2">{{ story.cluster.nama_topik }}</h2>
                 <p class="kw-card__desc">User Story #{{ story.pk }} · disusun {{ story.tanggal_disusun|date:"d M Y, H:i" }}</p>

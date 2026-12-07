@@ -26,7 +26,7 @@ class Command(BaseCommand):
         try:
             r = jenis.isi_jenis(provider=opts['provider'], batas=opts['limit'], batch=opts['batch'],
                                 ulang=opts['ulangi'], dry_run=opts['dry_run'], aplikasi_pkg=opts['app'] or None)
-        except LLMError as exc:
+        except (LLMError, ValueError) as exc:
             raise CommandError(f'{type(exc).__name__}: {exc}')
         if opts['dry_run']:
             self.stdout.write(f'[dry-run] {r.diproses} hasil ekstraksi akan diklasifikasi.')

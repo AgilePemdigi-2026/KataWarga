@@ -1,4 +1,6 @@
 """Uji klasifikasi jenis kebutuhan (bug/fitur): layanan LLM, komposisi cluster, API, dan UI."""
+import json
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -22,9 +24,10 @@ class KlienPalsu:
         if self.jawab is not None:
             return self.jawab(prompt)
         hasil = []
-        for blok in prompt.split('\n\n')[1:]:
-            rid = blok.split('\n')[0].replace('id: ', '').strip()
-            hasil.append({'id': rid, 'jenis': 'bug' if 'error' in blok else 'fitur'})
+        daftar = json.loads(prompt.split('\n', 1)[1])
+        for o in daftar:
+            teks = f"{o.get('what', '')} {o.get('ulasan', '')}"
+            hasil.append({'id': o['id'], 'jenis': 'bug' if 'error' in teks else 'fitur'})
         return {'hasil': hasil}
 
 
@@ -170,7 +173,7 @@ class TestClusterTanpaAnggota(Dasar):
         self.assertContains(self.client.get(reverse('extraction:cluster_list')), 'Tanpa anggota')
         r = self.client.get(reverse('extraction:cluster_list') + '?jenis=BUG')
         self.assertContains(r, 'Tidak ada cluster dengan jenis ini')
-        self.assertContains(r, 'klasifikasi_jenis')
+        self.assertNotContains(r, 'python manage.py klasifikasi_jenis')
 
 
 class TestUrutanDanUkuranCluster(Dasar):

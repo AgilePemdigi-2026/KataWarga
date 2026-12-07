@@ -40,7 +40,7 @@ class Command(BaseCommand):
                 hasil = klien.generate_json('Balas dengan JSON: {"balasan": "halo"}', SKEMA_UJI)
                 dt = time.monotonic() - t0
                 self.stdout.write(self.style.SUCCESS(f'OK {klien.model}: {hasil} ({dt:.1f} dtk)'))
-            except LLMError as exc:
+            except (LLMError, ValueError) as exc:
                 gagal += 1
                 self.stdout.write(self.style.ERROR(f'GAGAL {type(exc).__name__}: {exc}'))
         if gagal:

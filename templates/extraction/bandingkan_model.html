@@ -18,7 +18,7 @@
         </div>
     </header>
 
-    <form method="post" class="kw-filter-bar" data-pipeline-form>
+    <form method="post" class="kw-filter-bar">
         {% csrf_token %}
         <div class="kw-filter-bar__field">
             <label class="kw-label" for="aplikasi">Aplikasi</label>
@@ -35,7 +35,7 @@
         </div>
         <div class="kw-filter-bar__field">
             <label class="kw-label" for="seed">Seed acak</label>
-            <input class="kw-input" id="seed" type="number" name="seed" value="{{ pilih_seed|default:42 }}">
+            <input class="kw-input" id="seed" type="number" name="seed" value="{{ pilih_seed|default_if_none:42 }}">
         </div>
         <div class="kw-filter-bar__field">
             <span class="kw-label">Model</span>
@@ -62,7 +62,7 @@
                 {% for r in hasil.ringkas %}
                 <tr>
                     <td>{{ r.nama }}</td><td>{{ r.model|default:"-" }}</td><td>{{ r.detik }} dtk</td>
-                    <td>{{ r.jumlah|default:"-" }}</td><td>{{ r.why|default:"-" }}</td>
+                    <td>{{ r.jumlah|default_if_none:"-" }}</td><td>{{ r.why|default_if_none:"-" }}</td>
                     <td>{% if r.galat %}<span class="kw-badge kw-badge--danger">{{ r.galat }}</span>{% else %}<span class="kw-badge kw-badge--success">OK</span>{% endif %}</td>
                 </tr>
                 {% endfor %}
@@ -77,7 +77,7 @@
                 <p style="margin:0">“{{ b.ulasan.isi_ulasan }}”</p>
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
                     {% for m in b.per_model %}
-                    <div class="kw-callout" style="padding:10px;border:1px solid var(--kw-border,#2a3550);border-radius:10px">
+                    <div class="kw-callout" style="padding:12px;border:1px solid var(--kw-border);border-radius:12px">
                         <strong>{{ m.nama }}</strong>
                         {% if m.galat %}<p class="kw-help">{{ m.galat }}</p>
                         {% elif m.item.galat %}<p class="kw-help">{{ m.item.galat }}</p>

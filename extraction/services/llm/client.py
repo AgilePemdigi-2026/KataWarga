@@ -41,6 +41,56 @@ class LLMResponseError(LLMError):
     """Respons kosong, diblokir, atau bukan JSON yang valid."""
 
 
+_RE_RETRY_DELAY = re.compile(
+    r"""(?:"retryDelay"|'retryDelay')\s*:\s*["'](\d+(?:\.\d+)?)s["']|retry\s+in\s+(\d+(?:\.\d+)?)\s*s""",
+    re.IGNORECASE,
+)
+_RE_KUOTA_HARIAN = re.compile(
+    r'perday|requests_per_day|\brpd\b|daily\s+quota|limit\s*:\s*0\b',
+    re.IGNORECASE,
+)
+_RE_KUOTA_TPM = re.compile(r'tokensperminute|input_token_count|\btpm\b', re.IGNORECASE)
+_RE_KUOTA_RPM = re.compile(r'perminute|requests_per_minute|\brpm\b', re.IGNORECASE)
+MAKS_JEDA_RETRY_429 = 90.0
+
+
+def _ekstrak_jeda_429(exc, *, maks_detik=MAKS_JEDA_RETRY_429):
+    """Baca petunjuk tunggu (detik) dari header Retry-After atau pesan error 429 Google."""
+    resp = getattr(exc, 'response', None)
+    headers = getattr(resp, 'headers', None) if resp is not None else None
+    if headers and hasattr(headers, 'get'):
+        ra = headers.get('Retry-After') or headers.get('retry-after')
+        if ra:
+            try:
+                nilai = float(str(ra).strip())
+                if nilai > 0:
+                    return min(nilai, maks_detik)
+            except ValueError:
+                pass
+    m = _RE_RETRY_DELAY.search(str(exc))
+    if m:
+        raw = m.group(1) or m.group(2)
+        try:
+            nilai = float(raw)
+            if nilai > 0:
+                return min(nilai, maks_detik)
+        except ValueError:
+            pass
+    return None
+
+
+def _klasifikasi_429(exc):
+    """Kembalikan (bisa_diulang, pesan_jelas) untuk HTTP 429 berdasarkan metrik kuota di pesan error."""
+    teks = str(exc)
+    if _RE_KUOTA_HARIAN.search(teks):
+        return False, 'Kuota harian (RPD) atau batas aktif Gemini habis (429). Cek kuota/billing di AI Studio.'
+    if _RE_KUOTA_TPM.search(teks):
+        return True, 'Batas token per menit (TPM) Gemini terlampaui (429). Cek kuota di AI Studio.'
+    if _RE_KUOTA_RPM.search(teks):
+        return True, 'Batas permintaan per menit (RPM) Gemini terlampaui (429). Cek kuota di AI Studio.'
+    return True, 'Kuota/rate limit Gemini terlampaui (429). Cek kuota di AI Studio.'
+
+
 class _PembatasLaju:
     """Menjaga jarak minimal antar-permintaan agar tidak melewati kuota RPM."""
 
@@ -119,7 +169,8 @@ class GeminiClient:
         if self._timeout(exc):
             return True, LLMTimeoutError(f'Permintaan ke LLM melewati {self.timeout_detik:g} detik.')
         if kode == 429:
-            return True, LLMRateLimitError('Kuota/rate limit Gemini terlampaui (429). Cek kuota di AI Studio.')
+            bisa_diulang, pesan = _klasifikasi_429(exc)
+            return bisa_diulang, LLMRateLimitError(pesan)
         if kode is not None and kode >= 500:
             return True, LLMError(f'Layanan Gemini bermasalah (HTTP {kode}).')
         if kode in (401, 403):
@@ -147,6 +198,10 @@ class GeminiClient:
                     raise terakhir from exc
                 if percobaan < self.max_retry:
                     jeda = self._backoff(percobaan)
+                    if isinstance(terakhir, LLMRateLimitError):
+                        jeda_hint = _ekstrak_jeda_429(exc)
+                        if jeda_hint is not None:
+                            jeda = max(jeda, jeda_hint)
                     logger.warning('LLM gagal (%s); ulang %d/%d dalam %.1f detik',
                                    type(terakhir).__name__, percobaan + 1, self.max_retry, jeda)
                     self._tidur(jeda)
@@ -188,8 +243,8 @@ class GeminiClient:
             raise LLMResponseError(f'Respons bukan JSON valid: {exc}') from exc
 
     def daftar_model(self):
-        """Nama model yang dapat dipakai kunci ini (untuk perintah gemini_check)."""
-        return sorted(m.name for m in self._sdk_client().models.list())
+        """Nama model yang dapat dipakai kunci ini (untuk perintah gemini_check/llm_check)."""
+        return self._dengan_retry(lambda: sorted(m.name for m in self._sdk_client().models.list()))
 
 
 class _HTTPGagal(Exception):
@@ -236,16 +291,38 @@ class OpenAICompatClient(GeminiClient):
         self._http = http
         self._mode_json = 'json_schema'
 
-    def _post(self, jalur, payload):
-        http = self._http
-        if http is None:
-            import requests
-            http = requests
-        r = http.post(f'{self.base_url}{jalur}', json=payload, timeout=self.timeout_detik,
-                      headers={'Authorization': f'Bearer {self._api_key}'})
+    def _http_client(self):
+        if self._http is not None:
+            return self._http
+        import requests
+        return requests
+
+    def _get(self, jalur):
+        r = self._http_client().get(
+            f'{self.base_url}{jalur}',
+            timeout=self.timeout_detik,
+            headers={'Authorization': f'Bearer {self._api_key}'},
+        )
         if r.status_code >= 400:
             raise _HTTPGagal(r.status_code, (getattr(r, 'text', '') or '')[:300])
-        return r.json()
+        try:
+            return r.json()
+        except ValueError as exc:
+            raise LLMResponseError(f'Respons server LLM bukan JSON valid: {exc}') from exc
+
+    def _post(self, jalur, payload):
+        r = self._http_client().post(
+            f'{self.base_url}{jalur}',
+            json=payload,
+            timeout=self.timeout_detik,
+            headers={'Authorization': f'Bearer {self._api_key}'},
+        )
+        if r.status_code >= 400:
+            raise _HTTPGagal(r.status_code, (getattr(r, 'text', '') or '')[:300])
+        try:
+            return r.json()
+        except ValueError as exc:
+            raise LLMResponseError(f'Respons server LLM bukan JSON valid: {exc}') from exc
 
     def _panggil_sdk(self, prompt, schema, system_instruction):
         pesan = []
@@ -291,10 +368,6 @@ class OpenAICompatClient(GeminiClient):
         except json.JSONDecodeError as exc:
             raise LLMResponseError(f'Respons bukan JSON valid: {exc}') from exc
 
-    def generate_json(self, prompt, schema, *, system_instruction=None):
-        respons = self._dengan_retry(lambda: self._panggil_sdk(prompt, schema, system_instruction))
-        return self._parse(respons)
-
     def _terjemahkan(self, exc):
         if isinstance(exc, _HTTPGagal) and exc.code in (401, 403):
             return False, LLMConfigError(f'Server LLM menolak kunci (HTTP {exc.code}). Periksa LLM_API_KEY.')
@@ -314,18 +387,22 @@ class OpenAICompatClient(GeminiClient):
             raise LLMConfigError('Server LLM kampus belum punya model embedding (LLM_EMBED_MODEL kosong). '
                                  'Minta dosen memasang model embedding, atau pakai embedding Gemini.')
         respons = self._dengan_retry(lambda: self._post('/embeddings', {'model': nama, 'input': list(teks_list)}))
-        vektor = [d['embedding'] for d in sorted(respons.get('data', []), key=lambda d: d.get('index', 0))]
+        if not isinstance(respons, dict) or not isinstance(respons.get('data'), list):
+            raise LLMResponseError('Respons embedding server LLM tidak memuat daftar data yang valid.')
+        data = respons['data']
+        if any(not isinstance(d, dict) or 'embedding' not in d for d in data):
+            raise LLMResponseError('Item embedding server LLM tidak memuat kunci embedding.')
+        vektor = [d['embedding'] for d in sorted(data, key=lambda d: d.get('index', 0))]
         if len(vektor) != len(teks_list):
             raise LLMResponseError(
                 f'Jumlah embedding ({len(vektor)}) tidak sama dengan jumlah teks ({len(teks_list)}).')
         return vektor
 
     def daftar_model(self):
-        import requests
-        r = (self._http or requests).get(f'{self.base_url}/models', timeout=self.timeout_detik,
-                         headers={'Authorization': f'Bearer {self._api_key}'})
-        r.raise_for_status()
-        return sorted(m['id'] for m in r.json().get('data', []))
+        respons = self._dengan_retry(lambda: self._get('/models'))
+        if not isinstance(respons, dict) or not isinstance(respons.get('data'), list):
+            raise LLMResponseError('Respons daftar model server LLM tidak valid.')
+        return sorted(str(m['id']) for m in respons['data'] if isinstance(m, dict) and m.get('id'))
 
 
 def get_llm_client(provider=None, **override):
@@ -337,6 +414,8 @@ def get_llm_client(provider=None, **override):
             timeout_detik=cfg['timeout_detik'], max_retry=cfg['max_retry'],
             backoff_dasar_detik=cfg['backoff_dasar_detik'], temperature=cfg['temperature'],
             embedding_model=cfg.get('embedding_model', ''), http=cfg.get('http'))
+    if provider != 'gemini':
+        raise LLMConfigError(f"Penyedia LLM tidak dikenal: '{provider}'. Gunakan 'gemini' atau 'kampus'.")
     cfg = {**settings.LLM, **override}
     return GeminiClient(
         api_key=cfg['api_key'], model=cfg['model'], timeout_detik=cfg['timeout_detik'],
