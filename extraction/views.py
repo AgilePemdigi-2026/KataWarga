@@ -19,8 +19,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.decorators import _get_acting_role, role_required
 from accounts.models import User
-from extraction.models import Cluster, ClusterAnggota, HasilEkstraksi
-from extraction.services import perbandingan, registry, validation
+from extraction.models import Cluster, ClusterAnggota, HasilEkstraksi, NotifikasiPipeline
+from extraction.services import perbandingan, pipeline as pipeline_service, registry, validation
 from reviews.models import Aplikasi, Ulasan
 from stories.models import UserStory
 
@@ -112,6 +112,13 @@ def pipeline_view(request):
         clusters_qs = clusters_qs.untuk_aplikasi(selected_app)
     clusters = clusters_qs[:8]
 
+    can_run = acting_role == User.RolePengguna.REQUIREMENTS_ENGINEER
+    notifikasi_pipeline = (
+        list(NotifikasiPipeline.objects.filter(dibaca=False).select_related('aplikasi')[:5])
+        if can_run
+        else []
+    )
+
     return render(request, 'extraction/pipeline.html', {
         'page_obj': page_obj,
         'clusters': clusters,
@@ -123,8 +130,21 @@ def pipeline_view(request):
         'jenis_choices': HasilEkstraksi.JenisKebutuhan.choices,
         'query': query,
         'status_choices': Ulasan.StatusFilter.choices,
-        'can_run': acting_role == User.RolePengguna.REQUIREMENTS_ENGINEER,
+        'can_run': can_run,
+        'notifikasi_pipeline': notifikasi_pipeline,
     })
+
+
+@role_required(User.RolePengguna.REQUIREMENTS_ENGINEER)
+def baca_notifikasi_view(request, pk):
+    """POST /ekstraksi/notifikasi/<pk>/baca/ — tandai notifikasi kegagalan pipeline dibaca (RE only)."""
+    if request.method != 'POST':
+        return HttpResponseForbidden('Metode tidak diizinkan.')
+    notif = get_object_or_404(NotifikasiPipeline, pk=pk)
+    if not notif.dibaca:
+        notif.dibaca = True
+        notif.save(update_fields=['dibaca'])
+    return redirect('extraction:pipeline')
 
 
 @role_required(User.RolePengguna.REQUIREMENTS_ENGINEER)
@@ -159,9 +179,21 @@ def run_pipeline_view(request):
             messages.warning(request, 'Penamaan cluster oleh LLM belum selesai; dapat dijalankan ulang nanti.')
     except CommandError as exc:
         logger.warning('run_pipeline_view: CommandError: %s', exc)
+        pipeline_service.buat_notifikasi(
+            judul='Ekstraksi manual gagal',
+            pesan=str(exc),
+            tingkat=NotifikasiPipeline.Tingkat.ERROR,
+            tahap=NotifikasiPipeline.Tahap.PIPELINE,
+        )
         messages.error(request, f'Proses ekstraksi gagal: {exc}')
     except Exception as exc:  # jangan bocorkan traceback ke pengguna
         logger.exception('run_pipeline_view: galat tak terduga')
+        pipeline_service.buat_notifikasi(
+            judul='Galat tak terduga saat ekstraksi manual',
+            pesan=f'{type(exc).__name__}: {exc}',
+            tingkat=NotifikasiPipeline.Tingkat.ERROR,
+            tahap=NotifikasiPipeline.Tahap.PIPELINE,
+        )
         messages.error(
             request,
             f'Proses ekstraksi gagal dijalankan: {type(exc).__name__}.',

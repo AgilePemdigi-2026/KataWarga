@@ -119,3 +119,44 @@ def test_mode_dikembalikan_bila_400_bukan_karena_json_schema():
     assert k._mode_json == 'json_schema'
     assert k.generate_json('p', SKEMA) == {'a': 'ok'}
     assert http.panggilan[-1][1]['response_format']['type'] == 'json_schema'
+
+
+def test_default_model_kampus_qwen3_14b_dan_header_cf_access(settings):
+    from pathlib import Path
+    from extraction.services.llm import get_llm_client
+
+    base_py = (Path(settings.BASE_DIR) / 'config' / 'settings' / 'base.py').read_text(encoding='utf-8')
+    assert "os.getenv('LLM_MODEL', 'qwen3:14b')" in base_py
+    assert "os.getenv('OLLAMA_BASE_URL', '')" in base_py
+
+    headers_tertangkap = []
+
+    class _HttpHeader:
+        def get(self, url, timeout=None, headers=None):
+            headers_tertangkap.append(headers)
+            return _R(200, {'data': [{'id': 'qwen3:14b'}, {'id': 'qwen3:32b'}]})
+
+    # Tanpa CF token -> header hanya Authorization
+    k1 = get_llm_client(
+        provider='kampus',
+        base_url='http://192.168.88.237:11434/v1',
+        model='qwen3:14b',
+        cf_access_client_id='',
+        cf_access_client_secret='',
+        http=_HttpHeader(),
+    )
+    assert k1.daftar_model() == ['qwen3:14b', 'qwen3:32b']
+    assert 'CF-Access-Client-Id' not in headers_tertangkap[0]
+
+    # Dengan CF token -> header Cloudflare Access ikut dikirim
+    k2 = get_llm_client(
+        provider='kampus',
+        base_url='https://ollama.ebruar.my.id/v1',
+        model='qwen3:14b',
+        cf_access_client_id='cid-1',
+        cf_access_client_secret='csec-2',
+        http=_HttpHeader(),
+    )
+    assert k2.daftar_model() == ['qwen3:14b', 'qwen3:32b']
+    assert headers_tertangkap[1]['CF-Access-Client-Id'] == 'cid-1'
+    assert headers_tertangkap[1]['CF-Access-Client-Secret'] == 'csec-2'

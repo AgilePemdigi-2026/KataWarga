@@ -55,3 +55,41 @@ class Ulasan(models.Model):
 
     def __str__(self):
         return f"Ulasan {self.aplikasi} - {self.skor_bintang}★"
+
+
+class RiwayatScraping(models.Model):
+    """Riwayat penarikan ulasan per aplikasi beserta checkpoint sukses terakhir (Issue #55 / KW-09)."""
+
+    class Status(models.TextChoices):
+        BERHASIL = 'BERHASIL', 'Berhasil'
+        PARSIAL = 'PARSIAL', 'Parsial'
+        GAGAL = 'GAGAL', 'Gagal'
+
+    class Kebijakan(models.TextChoices):
+        ATOMIC = 'ATOMIC', 'Atomic per aplikasi'
+        CHECKPOINT = 'CHECKPOINT', 'Checkpoint parsial'
+
+    aplikasi = models.ForeignKey(
+        Aplikasi,
+        on_delete=models.CASCADE,
+        related_name='riwayat_scraping_set',
+    )
+    status = models.CharField(max_length=15, choices=Status.choices)
+    kebijakan = models.CharField(max_length=15, choices=Kebijakan.choices, default=Kebijakan.ATOMIC)
+    jumlah_diterima = models.PositiveIntegerField(default=0)
+    jumlah_baru = models.PositiveIntegerField(default=0)
+    jumlah_duplikat = models.PositiveIntegerField(default=0)
+    jumlah_lolos = models.PositiveIntegerField(default=0)
+    jumlah_dibuang = models.PositiveIntegerField(default=0)
+    last_success_checkpoint = models.CharField(max_length=150, blank=True, default='')
+    pesan_error = models.TextField(blank=True, default='')
+    mulai_pada = models.DateTimeField(auto_now_add=True)
+    selesai_pada = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Riwayat Scraping'
+        verbose_name_plural = 'Riwayat Scraping'
+        ordering = ['-mulai_pada', '-id']
+
+    def __str__(self):
+        return f"Scraping {self.aplikasi} [{self.status}]"

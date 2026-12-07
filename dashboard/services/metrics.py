@@ -7,6 +7,7 @@ from django.utils import timezone
 from backlog.models import BacklogItem
 from extraction.models import Cluster, HasilEkstraksi
 from reviews.models import Aplikasi, Ulasan
+from reviews.services.aplikasi import normalisasi_nama_aplikasi
 from stories.models import UserStory
 
 
@@ -136,15 +137,25 @@ def ringkasan_dashboard():
         Cluster.objects.order_by("-jumlah_anggota", "-tanggal_dibuat")[:5]
     )
 
-    aplikasi = list(
-        Aplikasi.objects.annotate(
+    aplikasi_semua = list(
+        Aplikasi.objects.filter(aktif=True).annotate(
             rata_rating=Avg(
                 "ulasan_set__skor_bintang",
                 filter=Q(ulasan_set__skor_bintang__gte=1, ulasan_set__skor_bintang__lte=5),
             ),
             jumlah_ulasan=Count("ulasan_set"),
-        ).order_by("nama_aplikasi")
+        ).order_by("nama_aplikasi", "-jumlah_ulasan", "id")
     )
+    # Sembunyikan duplikat kosong (0 ulasan) bila sudah ada aplikasi aktif bernama sama yang memiliki ulasan
+    nama_berisi = {
+        normalisasi_nama_aplikasi(app.nama_aplikasi)
+        for app in aplikasi_semua
+        if app.jumlah_ulasan > 0
+    }
+    aplikasi = [
+        app for app in aplikasi_semua
+        if app.jumlah_ulasan > 0 or normalisasi_nama_aplikasi(app.nama_aplikasi) not in nama_berisi
+    ]
 
     distribusi = _distribusi_rating()
     for app in aplikasi:

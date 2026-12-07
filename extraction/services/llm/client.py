@@ -278,9 +278,10 @@ class OpenAICompatClient(GeminiClient):
 
     def __init__(self, *, base_url, api_key='ollama', model, timeout_detik=180.0, max_retry=3,
                  backoff_dasar_detik=5.0, temperature=0.0, embedding_model='', http=None,
+                 cf_access_client_id='', cf_access_client_secret='',
                  tidur=time.sleep, jam=time.monotonic):
         if not base_url or not model:
-            raise LLMConfigError('LLM_BASE_URL dan LLM_MODEL wajib diisi untuk penyedia LLM kampus.')
+            raise LLMConfigError('LLM_BASE_URL (atau OLLAMA_BASE_URL) dan LLM_MODEL wajib diisi untuk LLM kampus.')
         super().__init__(api_key=api_key or 'ollama', model=model, timeout_detik=timeout_detik,
                          max_retry=max_retry, backoff_dasar_detik=backoff_dasar_detik, rpm=0,
                          # sdk_client=sentinel: melewati cek api_key GeminiClient; tidak pernah dipakai karena
@@ -288,6 +289,8 @@ class OpenAICompatClient(GeminiClient):
                          temperature=temperature, sdk_client=object(), tidur=tidur, jam=jam)
         self.base_url = base_url.rstrip('/')
         self.embedding_model = embedding_model
+        self._cf_client_id = (cf_access_client_id or '').strip()
+        self._cf_client_secret = (cf_access_client_secret or '').strip()
         self._http = http
         self._mode_json = 'json_schema'
 
@@ -297,12 +300,20 @@ class OpenAICompatClient(GeminiClient):
         import requests
         return requests
 
-    def _get(self, jalur):
-        r = self._http_client().get(
-            f'{self.base_url}{jalur}',
-            timeout=self.timeout_detik,
-            headers={'Authorization': f'Bearer {self._api_key}'},
-        )
+    def _headers(self):
+        headers = {'Authorization': f'Bearer {self._api_key}'}
+        if self._cf_client_id and self._cf_client_secret:
+            headers['CF-Access-Client-Id'] = self._cf_client_id
+            headers['CF-Access-Client-Secret'] = self._cf_client_secret
+        return headers
+
+    def _request(self, metode, jalur, payload=None):
+        url = f'{self.base_url}{jalur}'
+        kwargs = {'timeout': self.timeout_detik, 'headers': self._headers()}
+        if metode == 'GET':
+            r = self._http_client().get(url, **kwargs)
+        else:
+            r = self._http_client().post(url, json=payload, **kwargs)
         if r.status_code >= 400:
             raise _HTTPGagal(r.status_code, (getattr(r, 'text', '') or '')[:300])
         try:
@@ -310,19 +321,11 @@ class OpenAICompatClient(GeminiClient):
         except ValueError as exc:
             raise LLMResponseError(f'Respons server LLM bukan JSON valid: {exc}') from exc
 
+    def _get(self, jalur):
+        return self._request('GET', jalur)
+
     def _post(self, jalur, payload):
-        r = self._http_client().post(
-            f'{self.base_url}{jalur}',
-            json=payload,
-            timeout=self.timeout_detik,
-            headers={'Authorization': f'Bearer {self._api_key}'},
-        )
-        if r.status_code >= 400:
-            raise _HTTPGagal(r.status_code, (getattr(r, 'text', '') or '')[:300])
-        try:
-            return r.json()
-        except ValueError as exc:
-            raise LLMResponseError(f'Respons server LLM bukan JSON valid: {exc}') from exc
+        return self._request('POST', jalur, payload)
 
     def _panggil_sdk(self, prompt, schema, system_instruction):
         pesan = []
@@ -413,7 +416,10 @@ def get_llm_client(provider=None, **override):
             base_url=cfg['base_url'], api_key=cfg['api_key'], model=cfg['model'],
             timeout_detik=cfg['timeout_detik'], max_retry=cfg['max_retry'],
             backoff_dasar_detik=cfg['backoff_dasar_detik'], temperature=cfg['temperature'],
-            embedding_model=cfg.get('embedding_model', ''), http=cfg.get('http'))
+            embedding_model=cfg.get('embedding_model', ''),
+            cf_access_client_id=cfg.get('cf_access_client_id', ''),
+            cf_access_client_secret=cfg.get('cf_access_client_secret', ''),
+            http=cfg.get('http'))
     if provider != 'gemini':
         raise LLMConfigError(f"Penyedia LLM tidak dikenal: '{provider}'. Gunakan 'gemini' atau 'kampus'.")
     cfg = {**settings.LLM, **override}

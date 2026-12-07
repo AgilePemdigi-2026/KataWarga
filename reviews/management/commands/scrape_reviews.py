@@ -15,7 +15,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from reviews.models import Aplikasi
-from reviews.services import ingest, scraper
+from reviews.services import ingest, runner
 
 logger = logging.getLogger('reviews.scraping')
 
@@ -47,6 +47,8 @@ class Command(BaseCommand):
                             help='Buat/perbarui data Aplikasi dari settings.SCRAPER_TARGET_APPS.')
         parser.add_argument('--dry-run', action='store_true',
                             help='Tarik dan hitung saja, tanpa menyimpan ke basis data.')
+        parser.add_argument('--checkpoint-parsial', action='store_true',
+                            help='Simpan per batch secara idempoten dengan checkpoint (default: atomic per aplikasi).')
 
     # ------------------------------------------------------------------ seed
     def _seed(self):
@@ -82,24 +84,23 @@ class Command(BaseCommand):
 
         jumlah = opts['count'] or cfg['jumlah_default']
         dry = opts['dry_run']
+        atomic_per_app = not opts.get('checkpoint_parsial', False)
         gagal = []
         total = ingest.Hasil()
 
         for app in daftar:
-            sub = ingest.Hasil()
-            try:
-                for skor in (opts['skor'] or [None]):
-                    for batch in scraper.tarik_ulasan(
-                        app.package_name, jumlah=jumlah, lang=cfg['lang'], country=cfg['country'],
-                        batch_size=cfg['batch_size'], jeda=cfg['jeda_detik'],
-                        max_retry=cfg['max_retry'], backoff_dasar=cfg['backoff_dasar_detik'], skor=skor,
-                    ):
-                        sub.tambah(ingest.simpan_batch(app, batch, dry_run=dry, cfg=cfg))
-            except scraper.ScrapingError as exc:
-                # FR-EKS-10/11: catat log, jangan ubah data lama, lanjut ke aplikasi berikutnya.
-                logger.error('app=%s gagal: %s', app.package_name, exc)
+            sub, _, err = runner.jalankan_scraping_aplikasi(
+                app,
+                jumlah=jumlah,
+                cfg=cfg,
+                skor_list=opts['skor'] or None,
+                dry_run=dry,
+                atomic_per_app=atomic_per_app,
+            )
+            if err is not None:
+                # FR-EKS-10/11: catat log, data lama aman, lanjut ke aplikasi berikutnya.
                 gagal.append(app.nama_aplikasi)
-                self.stderr.write(self.style.ERROR(f'[{app.nama_aplikasi}] GAGAL: {exc}'))
+                self.stderr.write(self.style.ERROR(f'[{app.nama_aplikasi}] GAGAL: {err}'))
             logger.info('app=%s baru=%s duplikat=%s lolos=%s dibuang=%s dry_run=%s',
                         app.package_name, sub.baru, sub.duplikat, sub.lolos, sub.dibuang, dry)
             self.stdout.write(

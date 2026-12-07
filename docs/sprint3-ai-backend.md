@@ -109,28 +109,35 @@ oleh LLM pada langkah terpisah, sehingga prompt ekstraksi v5 tidak berubah (vers
   Label lama (prompt `j1`) tidak otomatis berubah: jalankan `python manage.py klasifikasi_jenis --ulangi` sekali
   (sekitar 32 panggilan untuk 950 hasil), lalu `cluster_reviews --bangun-ulang` (default `0.6` + `--pusatkan`).
 
-## 7. Menyambungkan LLM kampus (server Aorus) dan membandingkan model
+## 7. Menyambungkan LLM kampus (server prox0) dan membandingkan model
 
-Sumber: `docs/server-aorus.md` di repo dosen. Ringkas: Ollama (OpenAI-compatible) di VM `ai-server`, IP statis
-`192.168.88.217`, port `11434`, **hanya terjangkau dari aplikasi yang di-deploy di Coolify server tersebut**
-(tidak dari laptop/internet). Model default yang disarankan `gemma4:12b`; alternatif `qwen3.5:9b`. Belum ada
-model embedding, jadi `EMBED_PROVIDER` tetap `gemini`. Hindari batch ribuan request tanpa koordinasi dosen.
+Sumber: `README.md` di repo dosen (`github.com/indrakharisma/ai-server`). Server Aorus (`192.168.88.217`) sedang
+dimatikan; aplikasi di Coolify memakai **Server 1 — prox0** (2× RTX 3090 48 GB VRAM, Ollama OpenAI-compatible)
+pada IP internal **`192.168.88.237:11434/v1`**. Model tersedia: `qwen3:14b` (default, ~50 tok/s) dan `qwen3:32b`
+(~22 tok/s). Output `<think>...</think>` milik Qwen3 otomatis dibersihkan oleh `OpenAICompatClient`. Belum ada
+model embedding di server, jadi `EMBED_PROVIDER` tetap `gemini`.
 
-Environment variable di Coolify (nilai diset dosen/admin; default kode: `LLM_TIMEOUT=180`, `LLM_BATCH=15`, bisa diturunkan mis. `120`/`5` saat beban GPU tinggi):
+Environment variable di Coolify (kode membaca `LLM_BASE_URL` atau fallback `OLLAMA_BASE_URL`):
 
-    LLM_BASE_URL=http://<host-ai-server>:11434/v1
+    LLM_BASE_URL=http://192.168.88.237:11434/v1
     LLM_API_KEY=ollama
-    LLM_MODEL=gemma4:12b
+    LLM_MODEL=qwen3:14b
     LLM_TIMEOUT=180
     LLM_BATCH=15
+    # Opsional (hanya jika lewat Cloudflare Access https://ollama.ebruar.my.id/v1):
+    # CF_ACCESS_CLIENT_ID=...
+    # CF_ACCESS_CLIENT_SECRET=...
+    # Untuk memakai LLM kampus sebagai ekstraktor default tombol pipeline:
+    # EXTRACTION_EKSTRAKTOR=kampus
 
 Pengujian dan perbandingan:
 
-- `python manage.py llm_check --provider semua --daftar-model` (Coolify terminal): uji koneksi, daftar model, waktu respons.
+- `python manage.py llm_check --provider kampus --daftar-model` (Coolify terminal): uji koneksi ke `.237`, daftar model, waktu respons.
+- `python manage.py llm_check --provider semua --daftar-model`: uji Gemini + kampus bersamaan.
 - UI: Extraction Pipeline -> **Bandingkan Model** (khusus RE). Menjalankan Gemini dan kampus pada <= 8 ulasan acak
   yang sama (seed dapat diulang), hasil berdampingan, **tidak disimpan** ke basis data/cluster/validasi.
 - Evaluasi resmi (P/R/F1): `evaluasi_ekstraksi --anotasi ... --ekstraktor gemini --ekstraktor kampus`, dijalankan
-  dari dalam server karena endpoint kampus tidak terjangkau dari luar. Berkas anotasi harus ada di container.
+  dari dalam server karena endpoint LAN `.237` tidak terjangkau dari luar. Berkas anotasi harus ada di container.
 
 ## 8. Nama cluster oleh LLM (`namai_cluster`)
 
@@ -144,3 +151,14 @@ cluster (12 cluster per permintaan, PII disamarkan) lalu menulis nama topik 3-8 
 - Dijalankan otomatis setelah clustering oleh tombol "Jalankan Ekstraksi" (kegagalan hanya memunculkan peringatan).
 - Setelah `cluster_reviews --bangun-ulang`: `python manage.py namai_cluster` (sekitar 22 panggilan untuk 262 cluster).
   Opsi: `--dry-run`, `--limit`, `--batch`, `--provider kampus`.
+
+## 9. Orkestrasi pipeline, penjadwalan (cron/Coolify), dan notifikasi RE (Issue #23 & #55)
+
+- **Orkestrasi utuh:** `python manage.py run_pipeline` menjalankan berurutan `scrape (per-app atomic) -> filter -> ekstrak -> klasifikasi jenis -> cluster -> namai cluster`.
+  - Opsi: `--skip-scrape`, `--app <package>`, `--count N`, `--extractor aturan|gemini|kampus`, `--metode embedding|tfidf`, `--checkpoint-parsial`, `--sumber cron|manual`, `--dry-run`.
+  - Keputusan mekanisme background (§3): **management command + Coolify Scheduled Task / cron** (tidak membutuhkan broker Celery + Redis terpisah untuk beban harian kampus), sedangkan tombol web manual dilindungi cache lock `PIPELINE_LOCK_KEY`.
+- **Konfigurasi Coolify Scheduled Task (FR-EKS-01):**
+  - Schedule default (`PIPELINE_SCHEDULE_CRON`): `0 2 * * *` (setiap hari pukul 02:00 WIB).
+  - Command: `python manage.py run_pipeline --sumber cron`
+- **Kebijakan scraping (Issue #55 / KW-09):** Default **atomic per aplikasi** (gagal di batch ke-N tidak menyimpan batch 1..N-1; aplikasi lain tetap lanjut). Untuk penarikan besar ribuan ulasan, tersedia `--checkpoint-parsial` yang menyimpan per batch idempoten dan mencatat `last_success_checkpoint` di tabel `RiwayatScraping`.
+- **Notifikasi RE (FR-EKS-12):** Setiap kegagalan tahap menulis log ke `logs/pipeline.log` sekaligus membuat entri `NotifikasiPipeline` yang tampil sebagai banner peringatan di `/ekstraksi/` khusus Requirements Engineer dengan tombol **Tandai dibaca**.

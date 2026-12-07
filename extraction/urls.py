@@ -8,6 +8,7 @@ urlpatterns = [
     # Extraction Pipeline (RE: kelola, Analyst: read-only)
     path('ekstraksi/', views.pipeline_view, name='pipeline'),
     path('ekstraksi/jalankan/', views.run_pipeline_view, name='run_pipeline'),
+    path('ekstraksi/notifikasi/<int:pk>/baca/', views.baca_notifikasi_view, name='baca_notifikasi'),
     path('ekstraksi/bandingkan-model/', views.bandingkan_model_view, name='bandingkan_model'),
 
     # Clustering / monitoring cluster (RE & Analyst)

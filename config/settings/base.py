@@ -150,6 +150,10 @@ SCRAPER_TARGET_APPS = [
     {'nama_aplikasi': 'M-Pajak', 'package_name': 'id.go.pajak.djp', 'kategori': 'Perpajakan'},  # dikonfirmasi dari URL Play Store
 ]
 
+# Penjadwalan pipeline otomatis (FR-EKS-01, TBD-12 / USULAN: harian pukul 02:00 WIB)
+# Dipakai sebagai acuan cron / Coolify Scheduled Task: `python manage.py run_pipeline --sumber cron`.
+PIPELINE_SCHEDULE_CRON = os.getenv('PIPELINE_SCHEDULE_CRON', '0 2 * * *')
+
 # ---------------------------------------------------------------------------
 # Ekstraksi who-what-why (FR-EKS-06, §8). Ekstraktor dapat diganti tanpa
 # mengubah pipeline: isi 'ekstraktor' dengan nama terdaftar atau dotted path
@@ -179,19 +183,22 @@ LLM = {
 }
 
 
-# LLM kampus (server Aorus, Ollama kompatibel OpenAI; lihat docs/server-aorus.md di repo ai-server).
-# OPSIONAL: Gemini tetap penyedia utama. Endpoint hanya terjangkau dari aplikasi yang di-deploy di server kampus.
-# Nama variabel mengikuti dokumen server. Pakai: `extract_reviews --extractor kampus`.
+# LLM kampus (server prox0 Ollama kompatibel OpenAI; lihat README di github.com/indrakharisma/ai-server).
+# OPSIONAL: Gemini tetap penyedia utama. Endpoint LAN (192.168.88.237:11434/v1) terjangkau dari Coolify kampus;
+# akses eksternal lewat ollama.ebruar.my.id mendukung Cloudflare Service Token (CF_ACCESS_CLIENT_ID/SECRET).
+# Mendukung baik LLM_BASE_URL maupun OLLAMA_BASE_URL (sesuai panduan §11 ai-server).
 LLM_KAMPUS = {
-    'base_url': os.getenv('LLM_BASE_URL', ''),
+    'base_url': os.getenv('LLM_BASE_URL') or os.getenv('OLLAMA_BASE_URL', ''),
     'api_key': os.getenv('LLM_API_KEY', 'ollama'),
-    'model': os.getenv('LLM_MODEL', 'gemma4:12b'),
+    'model': os.getenv('LLM_MODEL', 'qwen3:14b'),
     'timeout_detik': float(os.getenv('LLM_TIMEOUT', '180')),
     'max_retry': int(os.getenv('LLM_MAX_RETRY', '3')),
     'backoff_dasar_detik': float(os.getenv('LLM_BACKOFF', '5.0')),
     'temperature': 0.0,
     'embedding_model': os.getenv('LLM_EMBED_MODEL', ''),  # kosong: server belum menyediakan embedding
-    'batch_llm': int(os.getenv('LLM_BATCH', '15')),       # GPU bersama + model kecil: batch lebih kecil dari Gemini
+    'batch_llm': int(os.getenv('LLM_BATCH', '15')),       # GPU bersama: batch lebih kecil dari Gemini
+    'cf_access_client_id': os.getenv('CF_ACCESS_CLIENT_ID', ''),
+    'cf_access_client_secret': os.getenv('CF_ACCESS_CLIENT_SECRET', ''),
 }
 
 # Penyedia embedding untuk clustering: 'gemini' (default) atau 'kampus' (butuh LLM_EMBED_MODEL).

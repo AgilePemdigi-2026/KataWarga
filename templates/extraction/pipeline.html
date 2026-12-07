@@ -44,6 +44,31 @@
         </div>
     </header>
 
+    {% if can_run and notifikasi_pipeline %}
+    <section class="kw-stack" style="gap:8px" aria-label="Notifikasi kegagalan pipeline">
+        {% for notif in notifikasi_pipeline %}
+        <div class="kw-banner {% if notif.tingkat == 'ERROR' %}kw-banner--danger{% else %}kw-banner--warning{% endif %}" role="alert" style="justify-content:space-between;align-items:flex-start;gap:12px">
+            <div class="kw-inline" style="align-items:flex-start;gap:8px;min-width:0">
+                <svg aria-hidden="true" style="margin-top:2px"><use href="#icon-alert"></use></svg>
+                <div style="min-width:0">
+                    <p style="margin:0">
+                        <strong>{{ notif.judul }}</strong>
+                        <span class="kw-help" style="margin-left:6px">{{ notif.get_tahap_display }} · {{ notif.dibuat_pada|date:"d M Y, H:i" }}</span>
+                    </p>
+                    {% if notif.pesan %}
+                    <p class="kw-help" style="margin:3px 0 0;color:inherit">{{ notif.pesan|truncatechars:260 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            <form method="post" action="{% url 'extraction:baca_notifikasi' notif.pk %}" style="flex:0 0 auto">
+                {% csrf_token %}
+                <button class="kw-btn kw-btn--ghost kw-btn--xs" type="submit">Tandai dibaca</button>
+            </form>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
     <!-- ==================================================================
          INDIKATOR PROGRES PIPELINE (Accessible & Honest Status)
          ================================================================== -->
