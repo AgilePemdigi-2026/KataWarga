@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from reviews.models import Aplikasi, Ulasan
 from reviews.services import dedup
+from reviews.services.aplikasi import normalisasi_nama_aplikasi
 from reviews.services.filtering import ALASAN_DUPLIKAT, evaluasi_ulasan, kunci_duplikat
 
 
@@ -188,6 +189,42 @@ def import_reviews_csv(file_obj, user=None):
         app.package_name: app
         for app in Aplikasi.objects.filter(package_name__in=daftar_package)
     }
+
+    # Cegah duplikat aplikasi: tolak jika nama_aplikasi sudah terdaftar dengan package_name berbeda
+    existing_by_name = {
+        normalisasi_nama_aplikasi(app.nama_aplikasi): app
+        for app in Aplikasi.objects.all()
+        if normalisasi_nama_aplikasi(app.nama_aplikasi)
+    }
+    konflik_app = []
+    for item in valid:
+        pkg = item["package_name"]
+        if pkg in aplikasi_map:
+            continue
+        kunci_nama = normalisasi_nama_aplikasi(item["nama_aplikasi"])
+        existing = existing_by_name.get(kunci_nama)
+        if existing is not None and existing.package_name != pkg:
+            konflik_app.append(
+                f"Baris {item['_nomor_baris']}: Aplikasi '{item['nama_aplikasi']}' sudah terdaftar "
+                f"dengan package_name '{existing.package_name}' (bukan '{pkg}'). "
+                f"Gunakan package_name tersebut agar tidak membuat aplikasi duplikat."
+            )
+            if len(konflik_app) >= MAKS_ERROR_DITAMPILKAN:
+                break
+    if konflik_app:
+        return {
+            "ok": False,
+            "committed": False,
+            "filename": getattr(file_obj, "name", "unggahan.csv"),
+            "total_baris": len(baris),
+            "diimpor": 0,
+            "lolos": 0,
+            "dibuang": 0,
+            "duplikat": 0,
+            "aplikasi_baru": 0,
+            "errors": konflik_app,
+            "error_count": len(konflik_app),
+        }
 
     review_ids = [item["review_id"] for item in valid if item["review_id"]]
     duplikat_db = set()

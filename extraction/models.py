@@ -233,3 +233,40 @@ class LogValidasi(models.Model):
 
     def __str__(self):
         return f"{self.aksi} {self.objek_jenis} #{self.objek_id}"
+
+
+class NotifikasiPipeline(models.Model):
+    """Notifikasi kegagalan/peringatan pipeline untuk Requirements Engineer (FR-EKS-12, Issue #23)."""
+
+    class Tingkat(models.TextChoices):
+        ERROR = 'ERROR', 'Galat'
+        WARNING = 'WARNING', 'Peringatan'
+        INFO = 'INFO', 'Informasi'
+
+    class Tahap(models.TextChoices):
+        SCRAPING = 'SCRAPING', 'Scraping'
+        EKSTRAKSI = 'EKSTRAKSI', 'Ekstraksi'
+        CLUSTERING = 'CLUSTERING', 'Clustering'
+        PIPELINE = 'PIPELINE', 'Pipeline'
+
+    tingkat = models.CharField(max_length=10, choices=Tingkat.choices, default=Tingkat.ERROR)
+    tahap = models.CharField(max_length=15, choices=Tahap.choices, default=Tahap.PIPELINE)
+    aplikasi = models.ForeignKey(
+        'reviews.Aplikasi',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='notifikasi_pipeline_set',
+    )
+    judul = models.CharField(max_length=200)
+    pesan = models.TextField(blank=True, default='')
+    dibaca = models.BooleanField(default=False)
+    dibuat_pada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Notifikasi Pipeline'
+        verbose_name_plural = 'Notifikasi Pipeline'
+        ordering = ['-dibuat_pada', '-id']
+
+    def __str__(self):
+        return f"[{self.tingkat}/{self.tahap}] {self.judul}"

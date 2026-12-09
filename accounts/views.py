@@ -2,7 +2,7 @@
 
 from django import forms
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
@@ -141,13 +141,20 @@ def signup_view(request):
         form = SignUpForm(request.POST)
 
         if form.is_valid():
-            form.save()
-            messages.success(
-                request,
-                "Akun berhasil dibuat. Akun menunggu aktivasi dan penetapan "
-                "peran oleh Product Owner atau administrator.",
-            )
-            return redirect("accounts:login")
+            try:
+                form.save()
+            except IntegrityError:
+                form.add_error(
+                    "email",
+                    "Email sudah terdaftar. Silakan login.",
+                )
+            else:
+                messages.success(
+                    request,
+                    "Akun berhasil dibuat. Akun menunggu aktivasi dan penetapan "
+                    "peran oleh Product Owner atau administrator.",
+                )
+                return redirect("accounts:login")
     else:
         form = SignUpForm()
 
@@ -181,11 +188,19 @@ def profile_view(request):
     if request.method == "POST":
         form = ProfileForm(request.POST, user=request.user)
         if form.is_valid():
+            email_lama = request.user.email
             request.user.email = form.cleaned_data["email"]
-            request.user.save(update_fields=["email"])
-            messages.success(request, "Email profil berhasil diperbarui.")
-            return redirect("accounts:profile")
-        messages.error(request, "Periksa kembali email yang Anda masukkan.")
+            try:
+                request.user.save(update_fields=["email"])
+            except IntegrityError:
+                request.user.email = email_lama
+                form.add_error("email", "Email sudah digunakan akun lain.")
+                messages.error(request, "Periksa kembali email yang Anda masukkan.")
+            else:
+                messages.success(request, "Email profil berhasil diperbarui.")
+                return redirect("accounts:profile")
+        else:
+            messages.error(request, "Periksa kembali email yang Anda masukkan.")
     else:
         form = ProfileForm(
             initial={"email": request.user.email},

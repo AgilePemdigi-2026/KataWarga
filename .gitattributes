@@ -1,0 +1,10 @@
+# Aturan pengemasan arsip rilis bersih via `git archive` (Issue #57 / KW-13).
+# `git archive` hanya menyertakan file yang terlacak Git (otomatis mengecualikan .venv, .env, db.sqlite3, logs).
+# Aturan export-ignore berikut mengecualikan metadata/direktori yang tidak perlu di paket rilis.
+.gitattributes export-ignore
+.gitignore export-ignore
+.github export-ignore
+dist export-ignore
+build export-ignore
+.vscode export-ignore
+.idea export-ignore
