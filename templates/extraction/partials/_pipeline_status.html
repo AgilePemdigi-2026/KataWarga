@@ -29,27 +29,31 @@
         </div>
 
         <div class="kw-pipeline-stages" aria-label="Alur pemrosesan ulasan">
-            <div class="kw-pipeline-stage kw-pipeline-stage--done">
+            <div class="kw-pipeline-stage {% if job_aktif.tahap == 'SCRAPING' %}kw-pipeline-stage--active{% else %}kw-pipeline-stage--done{% endif %}">
                 <span class="kw-pipeline-stage__icon">
+                    {% if job_aktif.tahap == 'SCRAPING' %}
+                    <span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>
+                    {% else %}
                     <svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>
+                    {% endif %}
                 </span>
                 <div class="kw-pipeline-stage__info">
                     <strong>1. Pengambilan Review</strong>
-                    <span>Ulasan tersimpan di database</span>
+                    <span>{% if job_aktif.tahap == 'SCRAPING' %}Menarik ulasan terbaru Play Store…{% else %}Ulasan tersimpan di database{% endif %}</span>
                 </div>
             </div>
-            <div class="kw-pipeline-stage kw-pipeline-stage--done">
+            <div class="kw-pipeline-stage {% if job_aktif.tahap == 'SCRAPING' %}kw-pipeline-stage--pending{% else %}kw-pipeline-stage--done{% endif %}">
                 <span class="kw-pipeline-stage__icon">
-                    <svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>
+                    {% if job_aktif.tahap == 'SCRAPING' %}2{% else %}<svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>{% endif %}
                 </span>
                 <div class="kw-pipeline-stage__info">
                     <strong>2. Filtering Review</strong>
-                    <span>Filter relevansi &amp; spam selesai</span>
+                    <span>Filter relevansi, duplikat &amp; spam</span>
                 </div>
             </div>
-            <div class="kw-pipeline-stage kw-pipeline-stage--active">
+            <div class="kw-pipeline-stage {% if job_aktif.tahap == 'SCRAPING' %}kw-pipeline-stage--pending{% else %}kw-pipeline-stage--active{% endif %}">
                 <span class="kw-pipeline-stage__icon">
-                    <span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>
+                    {% if job_aktif.tahap == 'SCRAPING' %}3{% else %}<span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>{% endif %}
                 </span>
                 <div class="kw-pipeline-stage__info">
                     <strong>3. Ekstraksi AI &amp; Clustering</strong>

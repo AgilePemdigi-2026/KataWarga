@@ -124,7 +124,7 @@ STORY_SCORING = {
 SCRAPING = {
     'lang': 'id',
     'country': 'id',
-    'jumlah_default': 200,        # ulasan per aplikasi per penarikan  # TBD-12 / USULAN
+    'jumlah_default': int(os.getenv('SCRAPING_JUMLAH_DEFAULT', '250')),  # ulasan terbaru/aplikasi  # TBD-12 / USULAN
     'batch_size': 200,            # ulasan per permintaan ke Play Store
     'jeda_detik': 2.0,            # jeda antar-permintaan (§3.2.3)
     'max_retry': 4,               # percobaan ulang per permintaan

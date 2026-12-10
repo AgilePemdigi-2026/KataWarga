@@ -24,11 +24,66 @@ from django.utils import timezone
 
 from extraction.models import JobPipeline, NotifikasiPipeline
 from extraction.services import pipeline as pipeline_service
+from reviews.models import Aplikasi
+from reviews.services import runner as scraping_runner
 
 logger = logging.getLogger('extraction.pipeline')
 
-DEFAULT_STALE_DETIK = 1800  # 30 menit tanpa pembaruan tahap -> dianggap stale (mis. container restart)
+PILIHAN_JUMLAH_SCRAPE = (100, 250, 500, 1000)
+DEFAULT_JUMLAH_SCRAPE = 250
+DEFAULT_STALE_DETIK = 5400  # 90 menit tanpa pembaruan tahap/heartbeat (aman untuk skala 1.000 ulasan/app)
 DEFAULT_TAMPIL_SELESAI_DETIK = 900  # tampilkan banner selesai 15 menit terakhir
+
+
+def normalisasi_opsi_pipeline(raw_data=None) -> dict:
+    """Validasi & normalisasi parameter POST form pipeline (allow-list ketat)."""
+    data = raw_data or {}
+    if 'opsi_form' in data:
+        raw_tarik = str(data.get('tarik_ulasan') or '').strip().lower()
+        tarik_ulasan = raw_tarik in ('1', 'true', 'on', 'ya')
+    else:
+        tarik_ulasan = True
+
+    try:
+        jumlah = int(data.get('jumlah_scrape', DEFAULT_JUMLAH_SCRAPE))
+    except (TypeError, ValueError):
+        jumlah = DEFAULT_JUMLAH_SCRAPE
+    if jumlah not in PILIHAN_JUMLAH_SCRAPE:
+        jumlah = DEFAULT_JUMLAH_SCRAPE
+
+    raw_app = str(data.get('aplikasi') or '').strip()
+    aplikasi_pkg = []
+    if raw_app:
+        if Aplikasi.objects.filter(package_name=raw_app, aktif=True).exists():
+            aplikasi_pkg = [raw_app]
+
+    filter_bintang = str(data.get('filter_bintang') or '').strip().lower()
+    skor_list = [1, 2, 3] if filter_bintang == 'keluhan' else []
+
+    return {
+        'tarik_ulasan': tarik_ulasan,
+        'jumlah_scrape': jumlah,
+        'aplikasi_pkg': aplikasi_pkg,
+        'skor_list': skor_list,
+    }
+
+
+def _pastikan_aplikasi_aktif() -> None:
+    """Pastikan minimal aplikasi target dari settings ter-seed bila tabel Aplikasi aktif kosong."""
+    if Aplikasi.objects.filter(aktif=True).exists():
+        return
+    for t in getattr(settings, 'SCRAPER_TARGET_APPS', []):
+        pkg = (t.get('package_name') or '').strip()
+        if not pkg:
+            continue
+        Aplikasi.objects.update_or_create(
+            package_name=pkg,
+            defaults={
+                'nama_aplikasi': t.get('nama_aplikasi') or pkg,
+                'kategori': t.get('kategori', ''),
+                'aktif': True,
+            },
+        )
 
 
 def _batas_stale_detik() -> int:
@@ -75,6 +130,7 @@ def luncurkan_subprocess(job_id: int) -> None:
 def mulai_job(
     *,
     user=None,
+    opsi: Optional[dict] = None,
     peluncur: Optional[Callable[[int], None]] = None,
 ) -> Tuple[JobPipeline, bool]:
     """
@@ -96,6 +152,7 @@ def mulai_job(
             status=JobPipeline.Status.BERJALAN,
             tahap=JobPipeline.Tahap.ANTRIAN,
             dipicu_oleh=pemicu,
+            opsi=dict(opsi) if isinstance(opsi, dict) else {},
         )
 
     # Diluncurkan SETELAH blok atomic selesai agar baris `job` sudah ter-commit di PostgreSQL
@@ -131,28 +188,91 @@ def _segarkan_koneksi_db() -> None:
         conn.close_if_unusable_or_obsolete()
 
 
+def _sentuh_heartbeat(job: JobPipeline) -> None:
+    """Perbarui `diperbarui_pada` agar job panjang tidak dianggap stale."""
+    _segarkan_koneksi_db()
+    job.save(update_fields=['diperbarui_pada'])
+
+
 def _set_tahap(job: JobPipeline, tahap: str) -> None:
     _segarkan_koneksi_db()
     job.tahap = tahap
     job.save(update_fields=['tahap', 'diperbarui_pada'])
 
 
-def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> JobPipeline:
-    """Jalankan 4 tahap pipeline untuk `JobPipeline(pk=job_id)` sambil memperbarui progres di DB."""
+def eksekusi_job(
+    job_id: int,
+    *,
+    command_runner: Callable = call_command,
+    scraper_runner: Optional[Callable] = None,
+) -> JobPipeline:
+    """Jalankan tahap pipeline (opsional scraping -> ekstrak -> klasifikasi -> cluster -> namai) untuk `JobPipeline`."""
     pipeline_service.siapkan_log_pipeline()
     _segarkan_koneksi_db()
     job = JobPipeline.objects.get(pk=job_id)
     job.pid = os.getpid()
     job.save(update_fields=['pid', 'diperbarui_pada'])
 
-    peringatan = []
+    opsi = job.opsi if isinstance(job.opsi, dict) else {}
+    tarik_ulasan = bool(opsi.get('tarik_ulasan', False))
+    aplikasi_pkg = [p for p in (opsi.get('aplikasi_pkg') or []) if isinstance(p, str) and p.strip()]
+    skor_list = [int(s) for s in (opsi.get('skor_list') or []) if str(s).isdigit() and 1 <= int(s) <= 5]
     try:
+        jumlah_scrape = int(opsi.get('jumlah_scrape') or DEFAULT_JUMLAH_SCRAPE)
+    except (TypeError, ValueError):
+        jumlah_scrape = DEFAULT_JUMLAH_SCRAPE
+    if jumlah_scrape not in PILIHAN_JUMLAH_SCRAPE:
+        jumlah_scrape = DEFAULT_JUMLAH_SCRAPE
+
+    peringatan = []
+    scrape_baru = 0
+    scrape_lolos = 0
+    scrape_gagal = []
+    try:
+        if tarik_ulasan:
+            _set_tahap(job, JobPipeline.Tahap.SCRAPING)
+            _pastikan_aplikasi_aktif()
+            qs_app = Aplikasi.objects.filter(aktif=True).order_by('id')
+            if aplikasi_pkg:
+                qs_app = qs_app.filter(package_name__in=aplikasi_pkg)
+            daftar_app = list(qs_app)
+            fn_scrape = scraper_runner or scraping_runner.jalankan_scraping_aplikasi
+            jumlah_per_skor = (
+                max(1, (jumlah_scrape + len(skor_list) - 1) // len(skor_list))
+                if skor_list
+                else jumlah_scrape
+            )
+            for app in daftar_app:
+                _sentuh_heartbeat(job)
+                sub, _, err = fn_scrape(
+                    app,
+                    jumlah=jumlah_per_skor,
+                    cfg=settings.SCRAPING,
+                    skor_list=skor_list or None,
+                    atomic_per_app=True,
+                )
+                scrape_baru += sub.baru
+                scrape_lolos += sub.lolos
+                if err is not None:
+                    scrape_gagal.append(app.nama_aplikasi)
+                    pesan_app = f'Scraping {app.nama_aplikasi} gagal ({err}); aplikasi lain tetap diproses.'
+                    logger.warning('JobPipeline #%s: %s', job.pk, pesan_app)
+                    peringatan.append(pesan_app)
+                    pipeline_service.buat_notifikasi(
+                        judul=f'Scraping {app.nama_aplikasi} gagal',
+                        pesan=str(err),
+                        tingkat=NotifikasiPipeline.Tingkat.ERROR,
+                        tahap=NotifikasiPipeline.Tahap.SCRAPING,
+                        aplikasi=app,
+                    )
+
         _set_tahap(job, JobPipeline.Tahap.EKSTRAKSI)
-        command_runner('extract_reviews')
+        ekstrak_kw = {'app': aplikasi_pkg} if aplikasi_pkg else {}
+        command_runner('extract_reviews', **ekstrak_kw)
 
         _set_tahap(job, JobPipeline.Tahap.KLASIFIKASI)
         try:
-            command_runner('klasifikasi_jenis')
+            command_runner('klasifikasi_jenis', **ekstrak_kw)
         except Exception as exc:  # noqa: BLE001 — gagal klasifikasi tidak memblokir clustering
             logger.exception('JobPipeline #%s: klasifikasi_jenis gagal', job.pk)
             peringatan.append(
@@ -160,7 +280,7 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
             )
 
         _set_tahap(job, JobPipeline.Tahap.CLUSTERING)
-        command_runner('cluster_reviews')
+        command_runner('cluster_reviews', bangun_ulang=True)
 
         _set_tahap(job, JobPipeline.Tahap.PENAMAAN)
         try:
@@ -215,14 +335,28 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
         job.status = JobPipeline.Status.SELESAI
         job.tahap = JobPipeline.Tahap.SELESAI
         job.peringatan = '\n'.join(peringatan)
-        job.ringkasan = (
-            'Proses ekstraksi selesai dengan catatan peringatan.'
-            if peringatan
-            else 'Proses ekstraksi selesai'
-        )
+        if tarik_ulasan:
+            ringkas_dasar = (
+                f'Proses ekstraksi selesai: +{scrape_baru} ulasan baru '
+                f'({scrape_lolos} lolos filter) diekstrak dan dikelompokkan'
+            )
+            job.ringkasan = (
+                f'{ringkas_dasar} dengan catatan peringatan.'
+                if peringatan
+                else f'{ringkas_dasar}.'
+            )
+        else:
+            job.ringkasan = (
+                'Proses ekstraksi selesai dengan catatan peringatan.'
+                if peringatan
+                else 'Proses ekstraksi selesai'
+            )
         job.selesai_pada = timezone.now()
         job.save(update_fields=['status', 'tahap', 'ringkasan', 'peringatan', 'selesai_pada', 'diperbarui_pada'])
-        logger.info('JobPipeline #%s selesai (peringatan=%s)', job.pk, len(peringatan))
+        logger.info(
+            'JobPipeline #%s selesai (scrape_baru=%s scrape_gagal=%s peringatan=%s)',
+            job.pk, scrape_baru, len(scrape_gagal), len(peringatan),
+        )
     finally:
         _segarkan_koneksi_db()
 
