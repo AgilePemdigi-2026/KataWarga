@@ -19,6 +19,11 @@
                 Validasi Ekstraksi.
                 {% endif %}
             </p>
+            <div class="kw-inline kw-mt-2" style="gap:8px;flex-wrap:wrap">
+                <span class="kw-badge {% if ekstraktor_aktif_nama == 'aturan' %}kw-badge--warning{% else %}kw-badge--info{% endif %}">
+                    Ekstraktor aktif: {{ ekstraktor_aktif_label }}
+                </span>
+            </div>
         </div>
 
         <div class="kw-actions">
@@ -72,6 +77,26 @@
         </div>
         {% endfor %}
     </section>
+    {% endif %}
+
+    {% if can_run and jumlah_aturan %}
+    <div class="kw-banner kw-banner--warning" role="status">
+        <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+            <p style="margin:0">
+                <strong>Terdapat {{ jumlah_aturan }} hasil ekstraksi dari mode Aturan (keyakinan 0,60).</strong>
+            </p>
+            <p class="kw-help" style="margin:4px 0 0;color:inherit">
+                Mode Aturan menyalin kalimat ulasan mentah tanpa reformulasi LLM.
+                {% if ekstraktor_aktif_nama == 'aturan' %}
+                Isi <code class="kw-code">LLM_BASE_URL</code> atau <code class="kw-code">GEMINI_API_KEY</code> di konfigurasi server, lalu jalankan
+                {% else %}
+                Untuk membersihkan hasil Aturan dan mengekstrak ulang dengan {{ ekstraktor_aktif_label }} (tanpa menyentuh Sprint Backlog yang sudah disetujui), jalankan:
+                {% endif %}
+                <code class="kw-code">python manage.py run_pipeline --skip-scrape --ganti-aturan --sumber manual</code>.
+            </p>
+        </div>
+    </div>
     {% endif %}
 
     {% if not job_aktif and job_terakhir %}

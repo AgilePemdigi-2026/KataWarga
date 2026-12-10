@@ -8,6 +8,7 @@ RBAC:
 """
 import logging
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
@@ -36,6 +37,17 @@ ROLE_MONITOR = (
 
 MODEL_BANDING = perbandingan.MODEL_BANDING
 BATAS_SAMPEL_BANDING = perbandingan.BATAS_SAMPEL_BANDING
+
+
+def _info_ekstraktor_aktif():
+    nama = settings.EXTRACTION.get('ekstraktor', 'aturan')
+    if nama == 'kampus':
+        model = settings.LLM_KAMPUS.get('model') or 'LLM kampus'
+        return nama, model, f'LLM Kampus · {model}'
+    if nama == 'gemini':
+        model = settings.LLM.get('model') or 'Gemini'
+        return nama, model, f'Gemini · {model}'
+    return nama, 'baseline regex', 'Aturan (baseline regex — non-LLM)'
 
 
 def _pipeline_stats():
@@ -114,6 +126,8 @@ def pipeline_view(request):
     )
     aktif = job_pipeline.job_aktif()
     terakhir = None if aktif else job_pipeline.job_terakhir_baru()
+    eks_nama, eks_model, eks_label = _info_ekstraktor_aktif()
+    jumlah_aturan = HasilEkstraksi.objects.filter(nama_ekstraktor='aturan').count()
 
     return render(request, 'extraction/pipeline.html', {
         'page_obj': page_obj,
@@ -130,6 +144,10 @@ def pipeline_view(request):
         'notifikasi_pipeline': notifikasi_pipeline,
         'job_aktif': aktif,
         'job_terakhir': terakhir,
+        'ekstraktor_aktif_nama': eks_nama,
+        'ekstraktor_aktif_model': eks_model,
+        'ekstraktor_aktif_label': eks_label,
+        'jumlah_aturan': jumlah_aturan,
     })
 
 

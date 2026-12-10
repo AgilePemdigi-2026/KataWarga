@@ -24,6 +24,9 @@ class Command(BaseCommand):
                             help='Nama ekstraktor (aturan | gemini | kampus).')
         parser.add_argument('--metode', choices=['embedding', 'tfidf'], default=None,
                             help='Metode clustering (default: settings.CLUSTERING["metode"]).')
+        parser.add_argument('--ganti-aturan', action='store_true',
+                            help='Hapus hasil ekstraksi baseline aturan (0,60) beserta cluster/UserStory belum '
+                                 'disetujui sebelum mengekstrak ulang memakai ekstraktor LLM.')
         parser.add_argument('--checkpoint-parsial', action='store_true',
                             help='Aktifkan mode checkpoint parsial saat scraping (default: atomic per-app).')
         parser.add_argument('--sumber', default='manual',
@@ -35,16 +38,28 @@ class Command(BaseCommand):
         if opts['count'] is not None and opts['count'] < 1:
             raise CommandError('--count harus minimal 1.')
 
-        hasil = jalankan_pipeline(
-            skip_scrape=opts['skip_scrape'],
-            aplikasi_pkg=opts['app'] or None,
-            jumlah_scrape=opts['count'],
-            ekstraktor_nama=opts['extractor'],
-            metode_cluster=opts['metode'],
-            dry_run=opts['dry_run'],
-            checkpoint_parsial=opts['checkpoint_parsial'],
-            sumber=opts['sumber'],
-        )
+        try:
+            hasil = jalankan_pipeline(
+                skip_scrape=opts['skip_scrape'],
+                aplikasi_pkg=opts['app'] or None,
+                jumlah_scrape=opts['count'],
+                ekstraktor_nama=opts['extractor'],
+                metode_cluster=opts['metode'],
+                ganti_aturan=opts['ganti_aturan'],
+                dry_run=opts['dry_run'],
+                checkpoint_parsial=opts['checkpoint_parsial'],
+                sumber=opts['sumber'],
+            )
+        except ValueError as exc:
+            raise CommandError(str(exc))
+
+        if opts['ganti_aturan']:
+            self.stdout.write(
+                f"Pembersihan aturan{' (dry-run)' if opts['dry_run'] else ''}: "
+                f"hasil_dihapus={hasil.aturan_dihapus}, "
+                f"cluster_dihapus={hasil.cluster_aturan_dihapus}, "
+                f"story_dihapus={hasil.story_aturan_dihapus}"
+            )
 
         ringkasan = (
             f"Pipeline [{opts['sumber']}] selesai: "

@@ -9,8 +9,10 @@ scrape → **filter** (aturan; alasan dibuang disimpan di `Ulasan.alasan_filter`
 ## 2. Penyedia LLM
 | Penyedia | Ekstraktor | Env | Catatan |
 |---|---|---|---|
-| Gemini (utama) | `--extractor gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_RPM=10` | batch 50 ulasan/permintaan; default UI dikendalikan `EXTRACTION_EKSTRAKTOR` |
-| LLM kampus (opsional) | `--extractor kampus` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL=gemma4:12b`, `LLM_TIMEOUT=180`, `LLM_BATCH=15` | hanya terjangkau dari aplikasi yang di-deploy di server kampus |
+| Gemini (utama) | `--extractor gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_RPM=10` | batch 50 ulasan/permintaan; dipilih otomatis bila `EXTRACTION_EKSTRAKTOR` kosong dan `LLM_BASE_URL` kosong |
+| LLM kampus (opsional) | `--extractor kampus` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL=qwen3:14b`, `LLM_TIMEOUT=180`, `LLM_BATCH=15` | dipilih otomatis bila `EXTRACTION_EKSTRAKTOR` kosong dan `LLM_BASE_URL`/`OLLAMA_BASE_URL` terisi |
+
+Urutan auto-deteksi default ekstraktor (`pilih_ekstraktor_default` di `config/settings/base.py`): `EXTRACTION_EKSTRAKTOR` (eksplisit) → `kampus` (jika `LLM_BASE_URL`/`OLLAMA_BASE_URL` terisi) → `gemini` (jika `GEMINI_API_KEY` terisi) → `aturan` (baseline regex). Untuk membersihkan hasil lama dari mode `aturan` (skor 0,60) dan mengekstrak ulang dengan LLM tanpa menyentuh Sprint Backlog yang sudah `DISETUJUI`, jalankan `python manage.py run_pipeline --skip-scrape --ganti-aturan --sumber manual` (atau `extract_reviews --ganti-aturan`).
 Embedding: `EMBED_PROVIDER=gemini` (default, `gemini-embedding-001`, 768 dim; default ramah free tier `CLUSTER_BATCH_EMBED=50`, `CLUSTER_EMBED_JEDA=35` agar tidak menabrak batas ~100 RPM; di Tier 1 dapat diset `100` dan `0`). Server kampus belum punya model embedding.
 
 ## 3. Kalibrasi ambang clustering (gemini-embedding-001, 101 hasil ekstraksi)

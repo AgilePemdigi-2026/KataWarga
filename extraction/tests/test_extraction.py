@@ -144,7 +144,7 @@ class CommandTest(TestCase):
 
     def test_command_dengan_ekstraktor_aturan(self):
         out = StringIO()
-        call_command('extract_reviews', stdout=out)
+        call_command('extract_reviews', extractor='aturan', stdout=out)
         self.assertIn('hasil=1', out.getvalue())
         self.assertEqual(HasilEkstraksi.objects.count(), 1)
 

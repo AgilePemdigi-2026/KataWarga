@@ -12,10 +12,83 @@ from decimal import Decimal
 
 from django.db import transaction
 
-from extraction.models import GalatEkstraksi, HasilEkstraksi
+from extraction.models import Cluster, ClusterAnggota, GalatEkstraksi, HasilEkstraksi
 from reviews.models import Ulasan
 
 logger = logging.getLogger('extraction.pipeline')
+
+
+def bersihkan_hasil_aturan(*, aplikasi_pkg=None, dry_run=False):
+    """
+    Hapus hasil ekstraksi baseline `aturan` (skor 0.60) beserta cluster & UserStory
+    belum-disetujui yang hanya berisi hasil `aturan`, agar ulasan bisa diekstrak ulang
+    memakai LLM (Gemini/Kampus).
+
+    Aman:
+    - TIDAK menyentuh UserStory berstatus DISETUJUI (sudah masuk Sprint Backlog) maupun clusternya.
+    - TIDAK menyentuh hasil ekstraksi LLM (`gemini`/`kampus`).
+    - Membuka kembali ulasan berstatus `tanpa kebutuhan` agar LLM ikut mengevaluasinya.
+    """
+    from stories.models import UserStory
+
+    protected_cluster_ids = set(
+        UserStory.objects.filter(status_persetujuan=UserStory.StatusPersetujuan.DISETUJUI)
+        .values_list('cluster_id', flat=True)
+    )
+
+    aturan_qs = HasilEkstraksi.objects.filter(nama_ekstraktor='aturan')
+    if aplikasi_pkg:
+        aturan_qs = aturan_qs.filter(ulasan__aplikasi__package_name__in=aplikasi_pkg)
+    if protected_cluster_ids:
+        aturan_qs = aturan_qs.exclude(cluster_set__cluster_id__in=protected_cluster_ids)
+    aturan_ids = list(aturan_qs.values_list('pk', flat=True))
+
+    kandidat_cluster_ids = set(
+        ClusterAnggota.objects.filter(hasil_ekstraksi_id__in=aturan_ids)
+        .exclude(cluster_id__in=protected_cluster_ids)
+        .values_list('cluster_id', flat=True)
+    )
+    # Pertahankan cluster bila masih punya anggota non-aturan (mis. dari LLM)
+    cluster_punya_llm = set(
+        ClusterAnggota.objects.filter(cluster_id__in=kandidat_cluster_ids)
+        .exclude(hasil_ekstraksi_id__in=aturan_ids)
+        .values_list('cluster_id', flat=True)
+    )
+    cluster_hapus_ids = sorted(kandidat_cluster_ids - cluster_punya_llm)
+    story_hapus_ids = list(
+        UserStory.objects.filter(cluster_id__in=cluster_hapus_ids)
+        .exclude(status_persetujuan=UserStory.StatusPersetujuan.DISETUJUI)
+        .values_list('pk', flat=True)
+    )
+
+    ulasan_kosong_qs = Ulasan.objects.filter(
+        alasan_filter=Ulasan.AlasanFilter.TANPA_KEBUTUHAN,
+        hasil_ekstraksi_set__isnull=True,
+    )
+    if aplikasi_pkg:
+        ulasan_kosong_qs = ulasan_kosong_qs.filter(aplikasi__package_name__in=aplikasi_pkg)
+    ulasan_dibuka = ulasan_kosong_qs.count()
+
+    if not dry_run:
+        with transaction.atomic():
+            if story_hapus_ids:
+                UserStory.objects.filter(pk__in=story_hapus_ids).delete()
+            if cluster_hapus_ids:
+                Cluster.objects.filter(pk__in=cluster_hapus_ids).delete()
+            if aturan_ids:
+                HasilEkstraksi.objects.filter(pk__in=aturan_ids).delete()
+            if ulasan_dibuka:
+                ulasan_kosong_qs.update(
+                    status_filter=Ulasan.StatusFilter.LOLOS,
+                    alasan_filter='',
+                )
+
+    return {
+        'hasil_dihapus': len(aturan_ids),
+        'cluster_dihapus': len(cluster_hapus_ids),
+        'story_dihapus': len(story_hapus_ids),
+        'ulasan_dibuka': ulasan_dibuka,
+    }
 
 
 @dataclass

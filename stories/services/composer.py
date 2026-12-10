@@ -129,16 +129,20 @@ def compose_cluster(cluster):
             and anggota.hasil_ekstraksi.status_validasi != HasilEkstraksi.StatusValidasi.DIHAPUS
         ]
 
+    # Bila cluster mencampur hasil LLM dan baseline aturan, prioritaskan hasil LLM agar kalimat baku.
+    ekstraksi_llm = [h for h in ekstraksi_list if (h.nama_ekstraktor or '') not in ('', 'aturan')]
+    sumber_pilih = ekstraksi_llm or ekstraksi_list
+
     # Prioritaskan anggota representatif (terdekat ke centroid cluster) agar WHO/WHAT/WHY utuh dan konsisten.
     rep = _representatif_aktif(cluster)
-    if rep is not None:
+    if rep is not None and (not ekstraksi_llm or (rep.nama_ekstraktor or '') not in ('', 'aturan')):
         what = rep.teks_what.strip()
-        who = (rep.teks_who or '').strip() or pilih_elemen_representatif(ekstraksi_list, 'teks_who')
+        who = (rep.teks_who or '').strip() or pilih_elemen_representatif(sumber_pilih, 'teks_who')
         why = (rep.teks_why or '').strip()
     else:
-        who = pilih_elemen_representatif(ekstraksi_list, 'teks_who')
-        what = pilih_elemen_representatif(ekstraksi_list, 'teks_what')
-        why = pilih_elemen_representatif(ekstraksi_list, 'teks_why')
+        who = pilih_elemen_representatif(sumber_pilih, 'teks_who')
+        what = pilih_elemen_representatif(sumber_pilih, 'teks_what')
+        why = pilih_elemen_representatif(sumber_pilih, 'teks_why')
 
     # Fallback who jika kosong (FR-USR-04)
     if not who:
