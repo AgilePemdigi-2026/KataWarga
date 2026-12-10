@@ -174,3 +174,36 @@ def test_status_endpoint_htmx_polling_dan_refresh_saat_selesai_serta_rbac(client
     r_done = client.get(f"{status_url}?pantau={job.pk}", HTTP_HX_REQUEST="true")
     assert r_done.status_code == 200
     assert r_done.headers.get("HX-Refresh") == "true"
+
+
+def test_segarkan_koneksi_db_tidak_tutup_koneksi_dalam_transaksi_test():
+    """Regresi CI PostgreSQL: jangan tutup koneksi saat berada di dalam transaksi atomic/TestCase."""
+    from extraction.services.job_pipeline import _segarkan_koneksi_db
+
+    class _FakeConn:
+        def __init__(self, *, in_atomic_block, autocommit, configured_autocommit=True):
+            self.in_atomic_block = in_atomic_block
+            self.connection = object()
+            self._autocommit = autocommit
+            self.settings_dict = {"AUTOCOMMIT": configured_autocommit}
+            self.closed_checked = 0
+
+        def get_autocommit(self):
+            return self._autocommit
+
+        def close_if_unusable_or_obsolete(self):
+            self.closed_checked += 1
+
+    c_atomic = _FakeConn(in_atomic_block=True, autocommit=False)
+    c_no_autocommit = _FakeConn(in_atomic_block=False, autocommit=False)
+    c_normal = _FakeConn(in_atomic_block=False, autocommit=True)
+
+    with patch(
+        "extraction.services.job_pipeline.connections.all",
+        return_value=[c_atomic, c_no_autocommit, c_normal],
+    ):
+        _segarkan_koneksi_db()
+
+    assert c_atomic.closed_checked == 0
+    assert c_no_autocommit.closed_checked == 0
+    assert c_normal.closed_checked == 1

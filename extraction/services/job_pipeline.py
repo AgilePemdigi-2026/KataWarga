@@ -19,7 +19,7 @@ from typing import Callable, Optional, Tuple
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import close_old_connections, transaction
+from django.db import connections, transaction
 from django.utils import timezone
 
 from extraction.models import JobPipeline, NotifikasiPipeline
@@ -118,7 +118,21 @@ def mulai_job(
     return job, False
 
 
+def _segarkan_koneksi_db() -> None:
+    """
+    Segarkan koneksi DB yang usang/terputus di worker mandiri tanpa pernah menutup
+    koneksi yang berada di dalam transaksi terbuka (mis. blok atomic atau TestCase PostgreSQL).
+    """
+    for conn in connections.all(initialized_only=True):
+        if conn.in_atomic_block:
+            continue
+        if conn.connection is not None and conn.get_autocommit() != conn.settings_dict.get('AUTOCOMMIT', True):
+            continue
+        conn.close_if_unusable_or_obsolete()
+
+
 def _set_tahap(job: JobPipeline, tahap: str) -> None:
+    _segarkan_koneksi_db()
     job.tahap = tahap
     job.save(update_fields=['tahap', 'diperbarui_pada'])
 
@@ -126,7 +140,7 @@ def _set_tahap(job: JobPipeline, tahap: str) -> None:
 def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> JobPipeline:
     """Jalankan 4 tahap pipeline untuk `JobPipeline(pk=job_id)` sambil memperbarui progres di DB."""
     pipeline_service.siapkan_log_pipeline()
-    close_old_connections()
+    _segarkan_koneksi_db()
     job = JobPipeline.objects.get(pk=job_id)
     job.pid = os.getpid()
     job.save(update_fields=['pid', 'diperbarui_pada'])
@@ -158,6 +172,7 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
             )
     except CommandError as exc:
         logger.warning('JobPipeline #%s gagal (CommandError): %s', job.pk, exc)
+        _segarkan_koneksi_db()
         job.status = JobPipeline.Status.GAGAL
         job.pesan_error = str(exc)[:2000]
         job.peringatan = '\n'.join(peringatan)
@@ -171,6 +186,7 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
         )
     except Exception as exc:  # noqa: BLE001
         logger.exception('JobPipeline #%s gagal tak terduga', job.pk)
+        _segarkan_koneksi_db()
         job.status = JobPipeline.Status.GAGAL
         job.pesan_error = f'{type(exc).__name__}: {exc}'[:2000]
         job.peringatan = '\n'.join(peringatan)
@@ -186,6 +202,7 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
         # Tangkap SIGTERM / SystemExit agar lock BERJALAN tidak tertinggal menggantung
         logger.error('JobPipeline #%s dihentikan paksa (%s)', job.pk, type(exc).__name__)
         try:
+            _segarkan_koneksi_db()
             job.status = JobPipeline.Status.GAGAL
             job.pesan_error = f'Proses dihentikan oleh sistem ({type(exc).__name__}).'
             job.selesai_pada = timezone.now()
@@ -194,6 +211,7 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
             pass
         raise
     else:
+        _segarkan_koneksi_db()
         job.status = JobPipeline.Status.SELESAI
         job.tahap = JobPipeline.Tahap.SELESAI
         job.peringatan = '\n'.join(peringatan)
@@ -206,7 +224,7 @@ def eksekusi_job(job_id: int, *, command_runner: Callable = call_command) -> Job
         job.save(update_fields=['status', 'tahap', 'ringkasan', 'peringatan', 'selesai_pada', 'diperbarui_pada'])
         logger.info('JobPipeline #%s selesai (peringatan=%s)', job.pk, len(peringatan))
     finally:
-        close_old_connections()
+        _segarkan_koneksi_db()
 
     return job
 
