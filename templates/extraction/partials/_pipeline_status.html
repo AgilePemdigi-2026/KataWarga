@@ -1,0 +1,102 @@
+{% if job_aktif %}
+<div
+    id="pipeline-progress"
+    class="kw-pipeline-progress"
+    role="status"
+    aria-live="polite"
+    data-job-active="1"
+    hx-get="{% url 'extraction:pipeline_status' %}?pantau={{ job_aktif.pk }}"
+    hx-trigger="every 3s"
+    hx-swap="outerHTML"
+>
+    <div class="kw-pipeline-progress__card">
+        <div class="kw-pipeline-progress__header">
+            <span class="kw-spinner kw-spinner--lg" aria-hidden="true"></span>
+            <div style="min-width:0">
+                <div class="kw-inline" style="gap:8px;flex-wrap:wrap">
+                    <h2 class="kw-pipeline-progress__title" style="margin:0">Sedang Menjalankan Ekstraksi &amp; Clustering</h2>
+                    <span class="kw-badge kw-badge--info">{{ job_aktif.get_tahap_display }}</span>
+                </div>
+                <p class="kw-pipeline-progress__desc">
+                    Server sedang memproses di latar belakang (Job #{{ job_aktif.pk }}, mulai {{ job_aktif.mulai_pada|date:"H:i:s" }}).
+                    Halaman ini otomatis diperbarui saat selesai.
+                </p>
+            </div>
+        </div>
+
+        <div class="kw-progress kw-progress--indeterminate" aria-label="Proses ekstraksi sedang berjalan di server">
+            <div class="kw-progress__bar"></div>
+        </div>
+
+        <div class="kw-pipeline-stages" aria-label="Alur pemrosesan ulasan">
+            <div class="kw-pipeline-stage kw-pipeline-stage--done">
+                <span class="kw-pipeline-stage__icon">
+                    <svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>
+                </span>
+                <div class="kw-pipeline-stage__info">
+                    <strong>1. Pengambilan Review</strong>
+                    <span>Ulasan tersimpan di database</span>
+                </div>
+            </div>
+            <div class="kw-pipeline-stage kw-pipeline-stage--done">
+                <span class="kw-pipeline-stage__icon">
+                    <svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>
+                </span>
+                <div class="kw-pipeline-stage__info">
+                    <strong>2. Filtering Review</strong>
+                    <span>Filter relevansi &amp; spam selesai</span>
+                </div>
+            </div>
+            <div class="kw-pipeline-stage kw-pipeline-stage--active">
+                <span class="kw-pipeline-stage__icon">
+                    <span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>
+                </span>
+                <div class="kw-pipeline-stage__info">
+                    <strong>3. Ekstraksi AI &amp; Clustering</strong>
+                    <span>Tahap aktif: {{ job_aktif.get_tahap_display }}</span>
+                </div>
+            </div>
+            <div class="kw-pipeline-stage kw-pipeline-stage--pending">
+                <span class="kw-pipeline-stage__icon">4</span>
+                <div class="kw-pipeline-stage__info">
+                    <strong>4. Validasi Analyst</strong>
+                    <span>Menunggu keputusan validasi</span>
+                </div>
+            </div>
+        </div>
+        <p class="kw-help" style="margin:8px 0 0;text-align:right">
+            Aman berpindah halaman atau refresh — proses tetap berjalan di latar belakang server.
+        </p>
+    </div>
+</div>
+{% elif job_terakhir %}
+<div id="pipeline-progress" role="status" aria-live="polite">
+    {% if job_terakhir.status == 'SELESAI' %}
+    <div class="kw-banner kw-banner--success">
+        <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+        <div>
+            <p style="margin:0">
+                <strong>{{ job_terakhir.ringkasan|default:"Proses ekstraksi selesai" }}</strong>
+                <span class="kw-help" style="margin-left:6px">Job #{{ job_terakhir.pk }} · selesai {{ job_terakhir.selesai_pada|date:"d M Y, H:i:s" }}</span>
+            </p>
+            {% if job_terakhir.peringatan %}
+            <p class="kw-help" style="margin:4px 0 0;color:inherit">{{ job_terakhir.peringatan }}</p>
+            {% endif %}
+        </div>
+    </div>
+    {% elif job_terakhir.status == 'GAGAL' %}
+    <div class="kw-banner kw-banner--danger" role="alert">
+        <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+            <p style="margin:0">
+                <strong>Proses ekstraksi gagal</strong>
+                <span class="kw-help" style="margin-left:6px">Job #{{ job_terakhir.pk }} · {{ job_terakhir.selesai_pada|date:"d M Y, H:i:s" }}</span>
+            </p>
+            {% if job_terakhir.pesan_error %}
+            <p class="kw-help" style="margin:4px 0 0;color:inherit">{{ job_terakhir.pesan_error|truncatechars:260 }}</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

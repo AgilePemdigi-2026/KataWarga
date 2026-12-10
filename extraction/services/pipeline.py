@@ -58,6 +58,9 @@ def buat_notifikasi(
 class HasilPipeline:
     scraping_baru: int = 0
     scraping_gagal: List[str] = field(default_factory=list)
+    aturan_dihapus: int = 0
+    cluster_aturan_dihapus: int = 0
+    story_aturan_dihapus: int = 0
     ekstraksi_diproses: int = 0
     ekstraksi_hasil: int = 0
     ekstraksi_gagal: int = 0
@@ -78,6 +81,7 @@ def jalankan_pipeline(
     jumlah_scrape: Optional[int] = None,
     ekstraktor_nama: Optional[str] = None,
     metode_cluster: Optional[str] = None,
+    ganti_aturan: bool = False,
     dry_run: bool = False,
     checkpoint_parsial: bool = False,
     fetcher=None,
@@ -90,6 +94,10 @@ def jalankan_pipeline(
     cfg_scrape = settings.SCRAPING
     cfg_ekstrak = settings.EXTRACTION
     cfg_cluster = settings.CLUSTERING
+
+    nama_eks = ekstraktor_nama or cfg_ekstrak.get('ekstraktor', 'aturan')
+    if ganti_aturan and nama_eks == 'aturan':
+        raise ValueError('--ganti-aturan membutuhkan ekstraktor LLM (gemini atau kampus), bukan aturan.')
 
     # 1. SCRAPING + FILTER (isolasi per aplikasi, default atomic per-app)
     if not skip_scrape:
@@ -125,9 +133,23 @@ def jalankan_pipeline(
                     hasil.notifikasi_dibuat += 1
 
     # 2. EKSTRAKSI WHO-WHAT-WHY
-    nama_eks = ekstraktor_nama or cfg_ekstrak.get('ekstraktor', 'aturan')
     try:
         ekstraktor = registry.get_ekstraktor(nama_eks)
+        if ganti_aturan:
+            if ekstraktor.nama == 'aturan':
+                raise ValueError('--ganti-aturan membutuhkan ekstraktor LLM (gemini atau kampus), bukan aturan.')
+            info_bersih = extraction_runner.bersihkan_hasil_aturan(
+                aplikasi_pkg=aplikasi_pkg or None,
+                dry_run=dry_run,
+            )
+            hasil.aturan_dihapus = info_bersih['hasil_dihapus']
+            hasil.cluster_aturan_dihapus = info_bersih['cluster_dihapus']
+            hasil.story_aturan_dihapus = info_bersih['story_dihapus']
+            logger.info(
+                '[%s] pembersihan aturan: hasil=%s cluster=%s story=%s ulasan_dibuka=%s dry_run=%s',
+                sumber, info_bersih['hasil_dihapus'], info_bersih['cluster_dihapus'],
+                info_bersih['story_dihapus'], info_bersih['ulasan_dibuka'], dry_run,
+            )
         r_eks = extraction_runner.ekstrak_ulasan_baru(
             ekstraktor,
             aplikasi_pkg=aplikasi_pkg or None,
@@ -164,7 +186,7 @@ def jalankan_pipeline(
     # 3. KLASIFIKASI JENIS (khusus ekstraktor LLM; opsional & tidak memblokir clustering)
     if nama_eks in ('gemini', 'kampus') and not dry_run:
         try:
-            jenis.klasifikasi_belum_berlabel(provider=nama_eks)
+            jenis.isi_jenis(provider=nama_eks, aplikasi_pkg=aplikasi_pkg or None)
         except Exception as exc:  # noqa: BLE001
             pesan = f'Klasifikasi jenis dilewati karena galat: {type(exc).__name__}: {exc}'
             logger.warning('[%s] %s', sumber, pesan)
@@ -176,7 +198,7 @@ def jalankan_pipeline(
         if metode == 'tfidf':
             r_clu = clustering.kelompokkan_ekstraksi(dry_run=dry_run)
         else:
-            r_clu = clustering_embedding.kelompokkan_embedding(dry_run=dry_run)
+            r_clu = clustering_embedding.kelompokkan_embedding(dry_run=dry_run, bangun_ulang=ganti_aturan)
         hasil.cluster_baru = r_clu.cluster_baru
     except Exception as exc:  # noqa: BLE001
         pesan = f'Tahap clustering ({metode}) gagal: {type(exc).__name__}: {exc}'

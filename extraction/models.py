@@ -270,3 +270,49 @@ class NotifikasiPipeline(models.Model):
 
     def __str__(self):
         return f"[{self.tingkat}/{self.tahap}] {self.judul}"
+
+
+class JobPipeline(models.Model):
+    """Status & lock lintas-worker untuk eksekusi background tombol 'Jalankan Ekstraksi'."""
+
+    class Status(models.TextChoices):
+        BERJALAN = 'BERJALAN', 'Sedang berjalan'
+        SELESAI = 'SELESAI', 'Selesai'
+        GAGAL = 'GAGAL', 'Gagal'
+
+    class Tahap(models.TextChoices):
+        ANTRIAN = 'ANTRIAN', 'Menyiapkan proses'
+        EKSTRAKSI = 'EKSTRAKSI', 'Ekstraksi Who-What-Why'
+        KLASIFIKASI = 'KLASIFIKASI', 'Klasifikasi jenis (Bug/Fitur)'
+        CLUSTERING = 'CLUSTERING', 'Pengelompokan cluster'
+        PENAMAAN = 'PENAMAAN', 'Penamaan topik cluster'
+        SELESAI = 'SELESAI', 'Selesai'
+
+    status = models.CharField(
+        max_length=15, choices=Status.choices, default=Status.BERJALAN, db_index=True,
+    )
+    tahap = models.CharField(
+        max_length=15, choices=Tahap.choices, default=Tahap.ANTRIAN,
+    )
+    dipicu_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='job_pipeline_set',
+    )
+    pid = models.PositiveIntegerField(null=True, blank=True)
+    ringkasan = models.TextField(blank=True, default='')
+    peringatan = models.TextField(blank=True, default='')
+    pesan_error = models.TextField(blank=True, default='')
+    mulai_pada = models.DateTimeField(auto_now_add=True)
+    diperbarui_pada = models.DateTimeField(auto_now=True)
+    selesai_pada = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Job Pipeline'
+        verbose_name_plural = 'Job Pipeline'
+        ordering = ['-mulai_pada', '-id']
+
+    def __str__(self):
+        return f"JobPipeline #{self.pk} [{self.status} · {self.tahap}]"

@@ -9,8 +9,10 @@ scrape → **filter** (aturan; alasan dibuang disimpan di `Ulasan.alasan_filter`
 ## 2. Penyedia LLM
 | Penyedia | Ekstraktor | Env | Catatan |
 |---|---|---|---|
-| Gemini (utama) | `--extractor gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_RPM=10` | batch 50 ulasan/permintaan; default UI dikendalikan `EXTRACTION_EKSTRAKTOR` |
-| LLM kampus (opsional) | `--extractor kampus` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL=gemma4:12b`, `LLM_TIMEOUT=180`, `LLM_BATCH=15` | hanya terjangkau dari aplikasi yang di-deploy di server kampus |
+| Gemini (utama) | `--extractor gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_RPM=10` | batch 50 ulasan/permintaan; dipilih otomatis bila `EXTRACTION_EKSTRAKTOR` kosong dan `LLM_BASE_URL` kosong |
+| LLM kampus (opsional) | `--extractor kampus` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL=qwen3:14b`, `LLM_TIMEOUT=180`, `LLM_BATCH=15` | dipilih otomatis bila `EXTRACTION_EKSTRAKTOR` kosong dan `LLM_BASE_URL`/`OLLAMA_BASE_URL` terisi |
+
+Urutan auto-deteksi default ekstraktor (`pilih_ekstraktor_default` di `config/settings/base.py`): `EXTRACTION_EKSTRAKTOR` (eksplisit) → `kampus` (jika `LLM_BASE_URL`/`OLLAMA_BASE_URL` terisi) → `gemini` (jika `GEMINI_API_KEY` terisi) → `aturan` (baseline regex). Untuk membersihkan hasil lama dari mode `aturan` (skor 0,60) dan mengekstrak ulang dengan LLM tanpa menyentuh Sprint Backlog yang sudah `DISETUJUI`, jalankan `python manage.py run_pipeline --skip-scrape --ganti-aturan --sumber manual` (atau `extract_reviews --ganti-aturan`).
 Embedding: `EMBED_PROVIDER=gemini` (default, `gemini-embedding-001`, 768 dim; default ramah free tier `CLUSTER_BATCH_EMBED=50`, `CLUSTER_EMBED_JEDA=35` agar tidak menabrak batas ~100 RPM; di Tier 1 dapat diset `100` dan `0`). Server kampus belum punya model embedding.
 
 ## 3. Kalibrasi ambang clustering (gemini-embedding-001, 101 hasil ekstraksi)
@@ -156,7 +158,9 @@ cluster (12 cluster per permintaan, PII disamarkan) lalu menulis nama topik 3-8 
 
 - **Orkestrasi utuh:** `python manage.py run_pipeline` menjalankan berurutan `scrape (per-app atomic) -> filter -> ekstrak -> klasifikasi jenis -> cluster -> namai cluster`.
   - Opsi: `--skip-scrape`, `--app <package>`, `--count N`, `--extractor aturan|gemini|kampus`, `--metode embedding|tfidf`, `--checkpoint-parsial`, `--sumber cron|manual`, `--dry-run`.
-  - Keputusan mekanisme background (§3): **management command + Coolify Scheduled Task / cron** (tidak membutuhkan broker Celery + Redis terpisah untuk beban harian kampus), sedangkan tombol web manual dilindungi cache lock `PIPELINE_LOCK_KEY`.
+  - Keputusan mekanisme background (§3):
+    - Jadwal harian memakai **management command + Coolify Scheduled Task / cron** (tanpa perlu Redis/Celery terpisah).
+    - Tombol web manual **Jalankan Ekstraksi** (`POST /ekstraksi/jalankan/`) membuat baris **`JobPipeline`** di PostgreSQL (lock lintas-worker Gunicorn, auto-bersih stale >30 menit), meluncurkan `python manage.py jalankan_job_pipeline <id>` di subprocess terpisah, dan langsung redirect `<1 detik` (bebas timeout Cloudflare 100 dtk / Gunicorn 120 dtk). Halaman `/ekstraksi/` otomatis polling ke `GET /ekstraksi/status/` tiap 3 detik lalu refresh saat selesai.
 - **Konfigurasi Coolify Scheduled Task (FR-EKS-01):**
   - Schedule default (`PIPELINE_SCHEDULE_CRON`): `0 2 * * *` (setiap hari pukul 02:00 WIB).
   - Command: `python manage.py run_pipeline --sumber cron`

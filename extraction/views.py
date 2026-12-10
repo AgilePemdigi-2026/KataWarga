@@ -8,19 +8,17 @@ RBAC:
 """
 import logging
 
+from django.conf import settings
 from django.contrib import messages
-from django.core.cache import cache
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.decorators import _get_acting_role, role_required
 from accounts.models import User
-from extraction.models import Cluster, ClusterAnggota, HasilEkstraksi, NotifikasiPipeline
-from extraction.services import perbandingan, pipeline as pipeline_service, registry, validation
+from extraction.models import Cluster, ClusterAnggota, HasilEkstraksi, JobPipeline, NotifikasiPipeline
+from extraction.services import job_pipeline, perbandingan, registry, validation
 from reviews.models import Aplikasi, Ulasan
 from stories.models import UserStory
 
@@ -32,9 +30,6 @@ JENIS_CLUSTER_CHOICES = [
     if k in Cluster.JENIS_FILTER_CLUSTER
 ]
 
-PIPELINE_LOCK_KEY = 'extraction:pipeline_lock'
-PIPELINE_LOCK_TIMEOUT = 600
-
 ROLE_MONITOR = (
     User.RolePengguna.REQUIREMENTS_ENGINEER,
     User.RolePengguna.ANALYST,
@@ -42,6 +37,17 @@ ROLE_MONITOR = (
 
 MODEL_BANDING = perbandingan.MODEL_BANDING
 BATAS_SAMPEL_BANDING = perbandingan.BATAS_SAMPEL_BANDING
+
+
+def _info_ekstraktor_aktif():
+    nama = settings.EXTRACTION.get('ekstraktor', 'aturan')
+    if nama == 'kampus':
+        model = settings.LLM_KAMPUS.get('model') or 'LLM kampus'
+        return nama, model, f'LLM Kampus · {model}'
+    if nama == 'gemini':
+        model = settings.LLM.get('model') or 'Gemini'
+        return nama, model, f'Gemini · {model}'
+    return nama, 'baseline regex', 'Aturan (baseline regex — non-LLM)'
 
 
 def _pipeline_stats():
@@ -118,6 +124,10 @@ def pipeline_view(request):
         if can_run
         else []
     )
+    aktif = job_pipeline.job_aktif()
+    terakhir = None if aktif else job_pipeline.job_terakhir_baru()
+    eks_nama, eks_model, eks_label = _info_ekstraktor_aktif()
+    jumlah_aturan = HasilEkstraksi.objects.filter(nama_ekstraktor='aturan').count()
 
     return render(request, 'extraction/pipeline.html', {
         'page_obj': page_obj,
@@ -132,6 +142,12 @@ def pipeline_view(request):
         'status_choices': Ulasan.StatusFilter.choices,
         'can_run': can_run,
         'notifikasi_pipeline': notifikasi_pipeline,
+        'job_aktif': aktif,
+        'job_terakhir': terakhir,
+        'ekstraktor_aktif_nama': eks_nama,
+        'ekstraktor_aktif_model': eks_model,
+        'ekstraktor_aktif_label': eks_label,
+        'jumlah_aturan': jumlah_aturan,
     })
 
 
@@ -150,63 +166,76 @@ def baca_notifikasi_view(request, pk):
 @role_required(User.RolePengguna.REQUIREMENTS_ENGINEER)
 def run_pipeline_view(request):
     """
-    POST /ekstraksi/jalankan/ — jalankan ekstraksi + clustering yang tersedia.
+    POST /ekstraksi/jalankan/ — luncurkan ekstraksi + clustering di background (subprocess).
 
-    Dilindungi lock sederhana agar dua klik/request paralel tidak menggandakan ekstraksi/cluster.
+    Langsung mengembalikan redirect 302 (<1 dtk) agar tidak pernah terkena batas timeout
+    Cloudflare (~100 dtk) atau Gunicorn (120 dtk). Lock lintas-worker dijaga lewat tabel JobPipeline.
     """
     if request.method != 'POST':
         return HttpResponseForbidden('Metode tidak diizinkan.')
 
-    if not cache.add(PIPELINE_LOCK_KEY, '1', timeout=PIPELINE_LOCK_TIMEOUT):
-        messages.warning(request, 'Pipeline ekstraksi sedang berjalan; tunggu hingga proses sebelumnya selesai.')
-        return redirect('extraction:pipeline')
-
-    ada_peringatan = False
-    try:
-        call_command('extract_reviews')
-        try:
-            call_command('klasifikasi_jenis')  # gagal di sini tidak boleh menggagalkan clustering
-        except Exception:  # noqa: BLE001
-            ada_peringatan = True
-            logger.exception('run_pipeline_view: klasifikasi_jenis gagal')
-            messages.warning(request, 'Klasifikasi jenis (bug/fitur) belum selesai; dapat dijalankan ulang nanti.')
-        call_command('cluster_reviews')
-        try:
-            call_command('namai_cluster')  # nama topik oleh LLM; bila gagal, nama heuristik tetap dipakai
-        except Exception:  # noqa: BLE001
-            ada_peringatan = True
-            logger.exception('run_pipeline_view: namai_cluster gagal')
-            messages.warning(request, 'Penamaan cluster oleh LLM belum selesai; dapat dijalankan ulang nanti.')
-    except CommandError as exc:
-        logger.warning('run_pipeline_view: CommandError: %s', exc)
-        pipeline_service.buat_notifikasi(
-            judul='Ekstraksi manual gagal',
-            pesan=str(exc),
-            tingkat=NotifikasiPipeline.Tingkat.ERROR,
-            tahap=NotifikasiPipeline.Tahap.PIPELINE,
-        )
-        messages.error(request, f'Proses ekstraksi gagal: {exc}')
-    except Exception as exc:  # jangan bocorkan traceback ke pengguna
-        logger.exception('run_pipeline_view: galat tak terduga')
-        pipeline_service.buat_notifikasi(
-            judul='Galat tak terduga saat ekstraksi manual',
-            pesan=f'{type(exc).__name__}: {exc}',
-            tingkat=NotifikasiPipeline.Tingkat.ERROR,
-            tahap=NotifikasiPipeline.Tahap.PIPELINE,
-        )
-        messages.error(
+    job, sudah_berjalan = job_pipeline.mulai_job(user=request.user)
+    if sudah_berjalan:
+        messages.warning(
             request,
-            f'Proses ekstraksi gagal dijalankan: {type(exc).__name__}.',
+            'Pipeline ekstraksi sedang berjalan di latar belakang; pantau progres di bawah.',
         )
+    elif job.status == JobPipeline.Status.GAGAL:
+        messages.error(request, f'Proses ekstraksi gagal dimulai: {job.pesan_error}')
     else:
-        if ada_peringatan:
-            messages.success(request, 'Proses ekstraksi selesai dengan catatan peringatan.')
-        else:
-            messages.success(request, 'Proses ekstraksi selesai')
-    finally:
-        cache.delete(PIPELINE_LOCK_KEY)
+        messages.info(
+            request,
+            'Proses ekstraksi berjalan di latar belakang. Halaman akan diperbarui otomatis saat selesai.',
+        )
 
     return redirect('extraction:pipeline')
+
+
+@role_required(*ROLE_MONITOR)
+def pipeline_status_view(request):
+    """
+    GET /ekstraksi/status/ — endpoint polling HTMX (atau ?format=json) untuk progres JobPipeline.
+    Mengirim header `HX-Refresh: true` tepat saat job yang sedang dipantau selesai/gagal.
+    """
+    aktif = job_pipeline.job_aktif()
+    pantau_raw = (request.GET.get('pantau') or '').strip()
+    job_dipantau = None
+    if pantau_raw.isascii() and pantau_raw.isdigit():
+        pantau_pk = int(pantau_raw)
+        if 1 <= pantau_pk <= (1 << 63) - 1:
+            job_dipantau = JobPipeline.objects.filter(pk=pantau_pk).select_related('dipicu_oleh').first()
+
+    job_tampil = aktif or job_dipantau or job_pipeline.job_terakhir_baru()
+
+    wants_json = (
+        request.GET.get('format') == 'json'
+        or 'application/json' in (request.headers.get('Accept') or '')
+    )
+    if wants_json:
+        if job_tampil is None:
+            return JsonResponse({'status': 'IDLE', 'tahap': None, 'selesai': True})
+        return JsonResponse({
+            'id': job_tampil.pk,
+            'status': job_tampil.status,
+            'tahap': job_tampil.tahap,
+            'tahap_label': job_tampil.get_tahap_display(),
+            'selesai': job_tampil.status != JobPipeline.Status.BERJALAN,
+            'ringkasan': job_tampil.ringkasan,
+            'peringatan': job_tampil.peringatan,
+            'pesan_error': job_tampil.pesan_error,
+        })
+
+    response = render(request, 'extraction/partials/_pipeline_status.html', {
+        'job_aktif': aktif,
+        'job_terakhir': None if aktif else job_tampil,
+    })
+    if (
+        request.headers.get('HX-Request')
+        and job_dipantau is not None
+        and job_dipantau.status != JobPipeline.Status.BERJALAN
+    ):
+        response['HX-Refresh'] = 'true'
+    return response
 
 
 @role_required(*ROLE_MONITOR)

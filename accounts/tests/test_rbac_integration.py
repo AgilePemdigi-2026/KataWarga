@@ -471,18 +471,32 @@ def test_analyst_validates_cluster_while_re_only_monitors(
 
 
 def test_only_re_can_run_extraction_pipeline(client, users):
+    from extraction.models import JobPipeline
+    from extraction.services import job_pipeline
+
     client.force_login(users["analyst"])
     assert client.post(reverse("extraction:run_pipeline")).status_code == 403
 
     client.force_login(users["re"])
-    with patch("extraction.views.call_command") as call_command:
+    dipanggil = []
+
+    def jalankan_sinkron(job_id):
+        job_pipeline.eksekusi_job(
+            job_id,
+            command_runner=lambda nama, *args, **kwargs: dipanggil.append(nama),
+        )
+
+    with patch("extraction.services.job_pipeline.luncurkan_subprocess", side_effect=jalankan_sinkron):
         response = client.post(reverse("extraction:run_pipeline"))
 
     assert response.status_code == 302
     assert response.url == reverse("extraction:pipeline")
     # ekstraksi -> klasifikasi jenis (bug/fitur/lainnya) -> clustering -> penamaan cluster
-    assert [c.args[0] for c in call_command.call_args_list] == [
+    assert dipanggil == [
         "extract_reviews", "klasifikasi_jenis", "cluster_reviews", "namai_cluster"]
+    job = JobPipeline.objects.get()
+    assert job.dipicu_oleh == users["re"]
+    assert job.status == JobPipeline.Status.SELESAI
 
 
 # ---------------------------------------------------------------------------

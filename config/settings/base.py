@@ -159,8 +159,21 @@ PIPELINE_SCHEDULE_CRON = os.getenv('PIPELINE_SCHEDULE_CRON', '0 2 * * *')
 # mengubah pipeline: isi 'ekstraktor' dengan nama terdaftar atau dotted path
 # ke kelas turunan extraction.services.base.Ekstraktor (mis. IndoBERT nanti).
 # ---------------------------------------------------------------------------
+def pilih_ekstraktor_default(env=None):
+    """Pilih ekstraktor default secara aman: explicit env > kampus (LLM_BASE_URL) > gemini (GEMINI_API_KEY) > aturan."""
+    sumber = os.environ if env is None else env
+    eksplisit = (sumber.get('EXTRACTION_EKSTRAKTOR') or '').strip()
+    if eksplisit:
+        return eksplisit
+    if (sumber.get('LLM_BASE_URL') or sumber.get('OLLAMA_BASE_URL') or '').strip():
+        return 'kampus'
+    if (sumber.get('GEMINI_API_KEY') or '').strip():
+        return 'gemini'
+    return 'aturan'
+
+
 EXTRACTION = {
-    'ekstraktor': os.getenv('EXTRACTION_EKSTRAKTOR', 'aturan'),  # 'aturan' (baseline), 'gemini', atau 'kampus'
+    'ekstraktor': pilih_ekstraktor_default(),  # 'kampus'/'gemini' otomatis bila env LLM terisi; fallback 'aturan'
     'max_hasil_per_ulasan': 3,  # satu ulasan boleh menghasilkan >1 hasil (FR-EKS-06)
     'batch_size': 100,          # ulasan per transaksi basis data
     'batch_llm': int(os.getenv('EXTRACTION_BATCH_LLM', '50')),  # ulasan per permintaan LLM (Prasetya et al. 2026)

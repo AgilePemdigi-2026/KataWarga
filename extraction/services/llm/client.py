@@ -409,7 +409,9 @@ class OpenAICompatClient(GeminiClient):
 
 
 def get_llm_client(provider=None, **override):
-    provider = provider or settings.LLM.get('provider', 'gemini')
+    if not provider:
+        eks = getattr(settings, 'EXTRACTION', {}).get('ekstraktor', '')
+        provider = eks if eks in ('gemini', 'kampus') else settings.LLM.get('provider', 'gemini')
     if provider == 'kampus':
         cfg = {**settings.LLM_KAMPUS, **override}
         return OpenAICompatClient(

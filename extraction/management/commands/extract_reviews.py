@@ -48,6 +48,9 @@ class Command(BaseCommand):
         parser.add_argument('--ulangi-tanpa-kebutuhan', action='store_true',
                             help='Buka kembali ulasan yang ditandai "tanpa kebutuhan" (mis. setelah prompt diperbaiki) '
                                  'agar diekstraksi ulang.')
+        parser.add_argument('--ganti-aturan', action='store_true',
+                            help='Hapus hasil ekstraksi baseline aturan (0,60) beserta cluster/UserStory belum '
+                                 'disetujui sebelum mengekstrak ulang memakai ekstraktor LLM.')
         parser.add_argument('--dry-run', action='store_true', help='Hitung saja, tanpa menyimpan.')
 
     def handle(self, *args, **opts):
@@ -66,6 +69,21 @@ class Command(BaseCommand):
                 ekstraktor = registry.get_ekstraktor(opts['extractor'])
             except ValueError as exc:
                 raise CommandError(str(exc))
+
+            if opts['ganti_aturan']:
+                if ekstraktor.nama == 'aturan':
+                    raise CommandError(
+                        '--ganti-aturan membutuhkan ekstraktor LLM (gemini atau kampus), bukan aturan.'
+                    )
+                info = runner.bersihkan_hasil_aturan(
+                    aplikasi_pkg=opts['app'] or None,
+                    dry_run=opts['dry_run'],
+                )
+                self.stdout.write(
+                    f"Pembersihan aturan{' (dry-run)' if opts['dry_run'] else ''}: "
+                    f"hasil_dihapus={info['hasil_dihapus']} cluster_dihapus={info['cluster_dihapus']} "
+                    f"story_dihapus={info['story_dihapus']} ulasan_dibuka={info['ulasan_dibuka']}."
+                )
 
             if opts['ulangi_tanpa_kebutuhan'] and not opts['dry_run']:
                 from reviews.models import Ulasan
