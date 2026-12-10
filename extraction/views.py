@@ -148,6 +148,8 @@ def pipeline_view(request):
         'ekstraktor_aktif_model': eks_model,
         'ekstraktor_aktif_label': eks_label,
         'jumlah_aturan': jumlah_aturan,
+        'pilihan_jumlah_scrape': job_pipeline.PILIHAN_JUMLAH_SCRAPE,
+        'default_jumlah_scrape': job_pipeline.DEFAULT_JUMLAH_SCRAPE,
     })
 
 
@@ -174,7 +176,8 @@ def run_pipeline_view(request):
     if request.method != 'POST':
         return HttpResponseForbidden('Metode tidak diizinkan.')
 
-    job, sudah_berjalan = job_pipeline.mulai_job(user=request.user)
+    opsi = job_pipeline.normalisasi_opsi_pipeline(request.POST)
+    job, sudah_berjalan = job_pipeline.mulai_job(user=request.user, opsi=opsi)
     if sudah_berjalan:
         messages.warning(
             request,
@@ -182,6 +185,12 @@ def run_pipeline_view(request):
         )
     elif job.status == JobPipeline.Status.GAGAL:
         messages.error(request, f'Proses ekstraksi gagal dimulai: {job.pesan_error}')
+    elif opsi.get('tarik_ulasan'):
+        messages.info(
+            request,
+            'Scraping Play Store, ekstraksi, dan clustering berjalan di latar belakang. '
+            'Halaman akan diperbarui otomatis saat selesai.',
+        )
     else:
         messages.info(
             request,

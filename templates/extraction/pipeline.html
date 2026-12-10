@@ -33,8 +33,58 @@
                 Impor CSV
             </a>
             <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:bandingkan_model' %}">Bandingkan Model</a>
-            <form method="post" action="{% url 'extraction:run_pipeline' %}" id="pipeline-run-form" data-pipeline-form>
-                {% csrf_token %}
+            {% else %}
+            <span class="kw-badge kw-badge--neutral">
+                <svg aria-hidden="true"><use href="#icon-validasi"></use></svg>
+                Read-only
+            </span>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if can_run %}
+    <form
+        method="post"
+        action="{% url 'extraction:run_pipeline' %}"
+        id="pipeline-run-form"
+        data-pipeline-form
+        class="kw-card"
+    >
+        {% csrf_token %}
+        <input type="hidden" name="opsi_form" value="1">
+        <div class="kw-card__body kw-stack" style="gap:12px">
+            <div class="kw-inline" style="gap:12px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between">
+                <div class="kw-inline" style="gap:12px;flex-wrap:wrap;align-items:flex-end;flex:1 1 540px">
+                    <div class="kw-filter-bar__field" style="min-width:170px">
+                        <label class="kw-label" for="run-aplikasi">Target aplikasi</label>
+                        <select class="kw-select" id="run-aplikasi" name="aplikasi" {% if job_aktif %}disabled{% endif %}>
+                            <option value="">Semua aplikasi aktif</option>
+                            {% for app in apps %}
+                            <option value="{{ app.package_name }}">{{ app.nama_aplikasi }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="kw-filter-bar__field" style="min-width:160px">
+                        <label class="kw-label" for="run-jumlah">Ulasan terbaru / app</label>
+                        <select class="kw-select" id="run-jumlah" name="jumlah_scrape" {% if job_aktif %}disabled{% endif %}>
+                            {% for n in pilihan_jumlah_scrape %}
+                            <option value="{{ n }}" {% if n == default_jumlah_scrape %}selected{% endif %}>{{ n }} ulasan{% if n == default_jumlah_scrape %} (default){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="kw-filter-bar__field" style="min-width:170px">
+                        <label class="kw-label" for="run-bintang">Filter bintang</label>
+                        <select class="kw-select" id="run-bintang" name="filter_bintang" {% if job_aktif %}disabled{% endif %}>
+                            <option value="semua" selected>Semua bintang (1–5)</option>
+                            <option value="keluhan">Fokus keluhan (1–3)</option>
+                        </select>
+                    </div>
+                    <label class="kw-inline" style="gap:8px;cursor:pointer;padding:8px 0;font-size:13px">
+                        <input type="checkbox" name="tarik_ulasan" value="1" checked {% if job_aktif %}disabled{% endif %}>
+                        <span>Tarik ulasan baru Play Store</span>
+                    </label>
+                </div>
+
                 <button type="submit" class="kw-btn kw-btn--primary" id="btn-run-pipeline" {% if job_aktif %}disabled{% endif %}>
                     {% if job_aktif %}
                     <span class="kw-spinner" data-server-spinner="1" style="width:13px;height:13px;border-width:2px" aria-hidden="true"></span>
@@ -44,15 +94,14 @@
                     <span>Jalankan Ekstraksi</span>
                     {% endif %}
                 </button>
-            </form>
-            {% else %}
-            <span class="kw-badge kw-badge--neutral">
-                <svg aria-hidden="true"><use href="#icon-validasi"></use></svg>
-                Read-only
-            </span>
-            {% endif %}
+            </div>
+            <p class="kw-help" style="margin:0">
+                Urutan: Scraping Play Store (ulasan terbaru, aman duplikat) → Filter → Ekstraksi AI → Klasifikasi → Gabung Cluster Menunggu Validasi → Penamaan.
+                Estimasi Gemini: <strong>250/app (~5–8 menit)</strong>; <strong>1.000/app (~25–30 menit)</strong>. Hilangkan centang jika hanya memproses ulasan hasil Impor CSV.
+            </p>
         </div>
-    </header>
+    </form>
+    {% endif %}
 
     {% if can_run and notifikasi_pipeline %}
     <section class="kw-stack" style="gap:8px" aria-label="Notifikasi kegagalan pipeline">
@@ -176,27 +225,31 @@
             </div>
 
             <div class="kw-pipeline-stages" aria-label="Alur pemrosesan ulasan">
-                <div class="kw-pipeline-stage kw-pipeline-stage--done">
+                <div class="kw-pipeline-stage {% if job_aktif and job_aktif.tahap == 'SCRAPING' %}kw-pipeline-stage--active{% else %}kw-pipeline-stage--done{% endif %}">
                     <span class="kw-pipeline-stage__icon">
+                        {% if job_aktif and job_aktif.tahap == 'SCRAPING' %}
+                        <span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>
+                        {% else %}
                         <svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>
+                        {% endif %}
                     </span>
                     <div class="kw-pipeline-stage__info">
                         <strong>1. Pengambilan Review</strong>
-                        <span>Ulasan tersimpan di database</span>
+                        <span>{% if job_aktif and job_aktif.tahap == 'SCRAPING' %}Menarik ulasan terbaru Play Store…{% else %}Ulasan tersimpan di database{% endif %}</span>
                     </div>
                 </div>
-                <div class="kw-pipeline-stage kw-pipeline-stage--done">
+                <div class="kw-pipeline-stage {% if job_aktif and job_aktif.tahap == 'SCRAPING' %}kw-pipeline-stage--pending{% else %}kw-pipeline-stage--done{% endif %}">
                     <span class="kw-pipeline-stage__icon">
-                        <svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>
+                        {% if job_aktif and job_aktif.tahap == 'SCRAPING' %}2{% else %}<svg aria-hidden="true" width="12" height="12"><use href="#icon-check"></use></svg>{% endif %}
                     </span>
                     <div class="kw-pipeline-stage__info">
                         <strong>2. Filtering Review</strong>
-                        <span>Filter relevansi &amp; spam selesai</span>
+                        <span>Filter relevansi, duplikat &amp; spam</span>
                     </div>
                 </div>
-                <div class="kw-pipeline-stage kw-pipeline-stage--active">
+                <div class="kw-pipeline-stage {% if job_aktif and job_aktif.tahap == 'SCRAPING' %}kw-pipeline-stage--pending{% else %}kw-pipeline-stage--active{% endif %}">
                     <span class="kw-pipeline-stage__icon">
-                        <span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>
+                        {% if job_aktif and job_aktif.tahap == 'SCRAPING' %}3{% else %}<span class="kw-spinner" style="width:12px;height:12px;border-width:2px"></span>{% endif %}
                     </span>
                     <div class="kw-pipeline-stage__info">
                         <strong>3. Ekstraksi AI &amp; Clustering</strong>
@@ -512,10 +565,11 @@
     <div class="kw-banner">
         <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
         <p style="margin:0">
-            <strong>Catatan pipeline:</strong> tombol di atas menjalankan ekstraksi who-what-why
-            dan clustering untuk ulasan yang sudah tersimpan. Scraping Play Store tetap dijalankan
-            terjadwal melalui management command <code class="kw-code">scrape_reviews</code> agar
-            tidak memblokir halaman web.
+            <strong>Catatan pipeline:</strong> tombol <strong>Jalankan Ekstraksi</strong> berjalan di
+            latar belakang server (aman berpindah halaman/refresh) dan mencakup penarikan ulasan terbaru
+            Play Store, filtering, ekstraksi who-what-why, serta penggabungan cluster <em>Menunggu Validasi</em>
+            tanpa menyentuh cluster <em>Tervalidasi</em> maupun Sprint Backlog. Untuk penjadwalan harian,
+            gunakan <code class="kw-code">python manage.py run_pipeline --sumber cron</code>.
         </p>
     </div>
     {% endif %}

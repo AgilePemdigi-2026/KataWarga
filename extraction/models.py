@@ -282,6 +282,7 @@ class JobPipeline(models.Model):
 
     class Tahap(models.TextChoices):
         ANTRIAN = 'ANTRIAN', 'Menyiapkan proses'
+        SCRAPING = 'SCRAPING', 'Scraping Play Store'
         EKSTRAKSI = 'EKSTRAKSI', 'Ekstraksi Who-What-Why'
         KLASIFIKASI = 'KLASIFIKASI', 'Klasifikasi jenis (Bug/Fitur)'
         CLUSTERING = 'CLUSTERING', 'Pengelompokan cluster'
@@ -302,6 +303,7 @@ class JobPipeline(models.Model):
         related_name='job_pipeline_set',
     )
     pid = models.PositiveIntegerField(null=True, blank=True)
+    opsi = models.JSONField(default=dict, blank=True)
     ringkasan = models.TextField(blank=True, default='')
     peringatan = models.TextField(blank=True, default='')
     pesan_error = models.TextField(blank=True, default='')

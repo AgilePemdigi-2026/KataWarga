@@ -473,6 +473,7 @@ def test_analyst_validates_cluster_while_re_only_monitors(
 def test_only_re_can_run_extraction_pipeline(client, users):
     from extraction.models import JobPipeline
     from extraction.services import job_pipeline
+    from reviews.services import ingest
 
     client.force_login(users["analyst"])
     assert client.post(reverse("extraction:run_pipeline")).status_code == 403
@@ -484,6 +485,7 @@ def test_only_re_can_run_extraction_pipeline(client, users):
         job_pipeline.eksekusi_job(
             job_id,
             command_runner=lambda nama, *args, **kwargs: dipanggil.append(nama),
+            scraper_runner=lambda app, **kwargs: (ingest.Hasil(baru=5, lolos=4), None, None),
         )
 
     with patch("extraction.services.job_pipeline.luncurkan_subprocess", side_effect=jalankan_sinkron):
