@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Cluster, ClusterAnggota, GalatEkstraksi, HasilEkstraksi, NotifikasiPipeline
+from .models import Cluster, ClusterAnggota, GalatEkstraksi, HasilEkstraksi, JobPipeline, NotifikasiPipeline
 
 
 @admin.register(HasilEkstraksi)
@@ -43,3 +43,9 @@ class ClusterAnggotaAdmin(admin.ModelAdmin):
 class NotifikasiPipelineAdmin(admin.ModelAdmin):
     list_display = ('tingkat', 'tahap', 'aplikasi', 'judul', 'dibaca', 'dibuat_pada')
     list_filter = ('tingkat', 'tahap', 'dibaca', 'aplikasi')
+
+
+@admin.register(JobPipeline)
+class JobPipelineAdmin(admin.ModelAdmin):
+    list_display = ('id', 'status', 'tahap', 'dipicu_oleh', 'pid', 'mulai_pada', 'selesai_pada')
+    list_filter = ('status', 'tahap')

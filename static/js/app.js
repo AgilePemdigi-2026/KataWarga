@@ -627,11 +627,11 @@
             });
 
             var progressBox = document.getElementById("pipeline-progress");
-            if (progressBox) progressBox.hidden = true;
+            if (progressBox && progressBox.dataset.jobActive !== "1") progressBox.hidden = true;
 
             document.querySelectorAll(".kw-spinner").forEach(function (spinner) {
                 var parentBtn = spinner.closest("button, a, .kw-btn");
-                if (parentBtn && parentBtn.dataset.kwLoading !== "1") {
+                if (parentBtn && parentBtn.dataset.kwLoading !== "1" && spinner.dataset.serverSpinner !== "1") {
                     spinner.remove();
                 }
             });

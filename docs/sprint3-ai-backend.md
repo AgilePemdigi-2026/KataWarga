@@ -156,7 +156,9 @@ cluster (12 cluster per permintaan, PII disamarkan) lalu menulis nama topik 3-8 
 
 - **Orkestrasi utuh:** `python manage.py run_pipeline` menjalankan berurutan `scrape (per-app atomic) -> filter -> ekstrak -> klasifikasi jenis -> cluster -> namai cluster`.
   - Opsi: `--skip-scrape`, `--app <package>`, `--count N`, `--extractor aturan|gemini|kampus`, `--metode embedding|tfidf`, `--checkpoint-parsial`, `--sumber cron|manual`, `--dry-run`.
-  - Keputusan mekanisme background (§3): **management command + Coolify Scheduled Task / cron** (tidak membutuhkan broker Celery + Redis terpisah untuk beban harian kampus), sedangkan tombol web manual dilindungi cache lock `PIPELINE_LOCK_KEY`.
+  - Keputusan mekanisme background (§3):
+    - Jadwal harian memakai **management command + Coolify Scheduled Task / cron** (tanpa perlu Redis/Celery terpisah).
+    - Tombol web manual **Jalankan Ekstraksi** (`POST /ekstraksi/jalankan/`) membuat baris **`JobPipeline`** di PostgreSQL (lock lintas-worker Gunicorn, auto-bersih stale >30 menit), meluncurkan `python manage.py jalankan_job_pipeline <id>` di subprocess terpisah, dan langsung redirect `<1 detik` (bebas timeout Cloudflare 100 dtk / Gunicorn 120 dtk). Halaman `/ekstraksi/` otomatis polling ke `GET /ekstraksi/status/` tiap 3 detik lalu refresh saat selesai.
 - **Konfigurasi Coolify Scheduled Task (FR-EKS-01):**
   - Schedule default (`PIPELINE_SCHEDULE_CRON`): `0 2 * * *` (setiap hari pukul 02:00 WIB).
   - Command: `python manage.py run_pipeline --sumber cron`

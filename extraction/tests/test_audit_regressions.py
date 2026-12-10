@@ -470,15 +470,15 @@ class TestAuditViewsDanApi(TestCase):
         self.assertEqual(r.status_code, 429)
 
     def test_run_pipeline_lock_mencegah_eksekusi_paralel(self):
+        from extraction.models import JobPipeline
+
         self.client.force_login(self.re)
-        cache.set('extraction:pipeline_lock', '1', timeout=60)
-        try:
-            with patch('extraction.views.call_command') as mock_cmd:
-                r = self.client.post(reverse('extraction:run_pipeline'))
-            self.assertEqual(r.status_code, 302)
-            mock_cmd.assert_not_called()
-        finally:
-            cache.delete('extraction:pipeline_lock')
+        JobPipeline.objects.create(status=JobPipeline.Status.BERJALAN, dipicu_oleh=self.re)
+        with patch('extraction.services.job_pipeline.luncurkan_subprocess') as mock_launch:
+            r = self.client.post(reverse('extraction:run_pipeline'))
+        self.assertEqual(r.status_code, 302)
+        mock_launch.assert_not_called()
+        self.assertEqual(JobPipeline.objects.count(), 1)
 
     def test_api_validasi_cluster_unicode_overflow_dan_catatan_bukan_string_400(self):
         self.client.force_login(self.an)
