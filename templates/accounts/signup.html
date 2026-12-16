@@ -19,43 +19,87 @@
         })();
     </script>
 
-    <meta name="theme-color" content="#0f172b">
-    <meta name="description" content="Buat akun KataWarga. Akun baru menunggu aktivasi administrator.">
+    <meta name="theme-color" content="#0E0D12">
+    <meta name="description" content="Buat akun KataWarga. Akun baru menunggu aktivasi Product Owner atau administrator.">
     <link rel="icon" type="image/png" sizes="64x64" href="{% static 'images/favicon.png' %}">
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'images/apple-touch-icon.png' %}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap">
+
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <style>
+        .kw-auth-stage__brand img {
+            width: 172px;
+            max-width: 100%;
+            height: auto;
+        }
+        .kw-auth-mobile-brand {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .kw-auth-mobile-brand img {
+            width: min(192px, 64vw);
+            height: auto;
+        }
+        @media (min-width: 1024px) {
+            .kw-auth-mobile-brand {
+                display: none;
+            }
+        }
+    </style>
 </head>
 
 <body class="kw-auth-body">
-<main class="kw-auth">
-    <div class="kw-auth__art" aria-hidden="true"></div>
-    <div class="kw-auth__veil" aria-hidden="true"></div>
+<div class="kw-auth-glass__bg" aria-hidden="true"></div>
+<div class="kw-auth-glass__veil" aria-hidden="true"></div>
 
-    <button class="kw-iconbtn kw-auth__theme" type="button" data-theme-toggle aria-label="Ubah tema" title="Ubah tema">
-        <svg class="kw-theme-icon kw-theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
-        </svg>
-        <svg class="kw-theme-icon kw-theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
-        </svg>
-    </button>
+<main class="kw-auth-split">
+    <section class="kw-auth-stage" aria-label="Ringkasan KataWarga">
+        <div class="kw-auth-stage__inner">
+            <div class="kw-auth-stage__brand">
+                <img class="kw-logo-dark" src="{% static 'images/Logo KataWarga.svg' %}" alt="KataWarga" width="172" height="48">
+                <img class="kw-logo-light" src="{% static 'images/Logo KataWargab.svg' %}" alt="KataWarga" width="172" height="48">
+            </div>
 
-    <section class="kw-auth__panel" aria-labelledby="signup-heading">
-        <div class="kw-auth__brand">
-            <img class="kw-logo-dark" src="{% static 'images/Logo KataWarga.svg' %}" alt="KataWarga" width="266" height="75">
-            <img class="kw-logo-light" src="{% static 'images/Logo KataWargab.svg' %}" alt="KataWarga" width="266" height="75">
+            <div>
+                <h2 class="kw-auth-stage__headline">
+                    Ubah suara warga menjadi <em>prioritas produk</em>.
+                </h2>
+                <p class="kw-auth-stage__lead">
+                    Bergabung bersama tim untuk mengolah ulasan aplikasi menjadi kebutuhan produk yang tervalidasi dan siap dikerjakan.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section class="kw-auth-form-pane" aria-labelledby="signup-heading">
+        <button class="kw-iconbtn kw-auth__theme" type="button" data-theme-toggle aria-label="Ubah tema" title="Ubah tema">
+            <svg class="kw-theme-icon kw-theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+            </svg>
+            <svg class="kw-theme-icon kw-theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+            </svg>
+        </button>
+
+        <div class="kw-auth-mobile-brand">
+            <img class="kw-logo-dark" src="{% static 'images/Logo KataWarga.svg' %}" alt="KataWarga" width="192" height="54">
+            <img class="kw-logo-light" src="{% static 'images/Logo KataWargab.svg' %}" alt="KataWarga" width="192" height="54">
         </div>
 
-        <div class="kw-auth__card">
+        <div class="kw-auth-card">
             <header class="kw-auth__head">
                 <h1 id="signup-heading">Buat Akun KataWarga</h1>
                 <p>Daftar mandiri, lalu tunggu aktivasi dan penetapan peran.</p>
             </header>
 
             {% if messages %}
-            <div class="kw-stack" style="gap:7px;margin-top:14px">
+            <div class="kw-stack" style="gap:8px;margin-top:14px">
                 {% for message in messages %}
-                <div class="kw-banner {% if message.tags == 'error' %}kw-banner--danger{% elif message.tags == 'success' %}kw-banner--success{% elif message.tags == 'warning' %}kw-banner--warning{% endif %}" role="status">
+                <div class="kw-banner {% if message.tags == 'error' %}kw-banner--danger{% elif message.tags == 'success' %}kw-banner--success{% elif message.tags == 'warning' %}kw-banner--warning{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" style="margin-top:0">
                     <p style="margin:0">{{ message }}</p>
                 </div>
                 {% endfor %}
@@ -65,16 +109,16 @@
             <p class="kw-auth__note">
                 Peran dan hak akses tidak dipilih saat mendaftar. Akun baru berstatus
                 <strong>menunggu aktivasi</strong> dan akan ditetapkan perannya oleh
-                Requirements Engineer atau administrator.
+                Product Owner atau administrator.
             </p>
 
             {% if form.errors %}
             <div class="kw-banner kw-banner--danger" role="alert">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex:0 0 auto">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
                 </svg>
                 <div style="min-width:0">
-                    <p style="margin:0;font-weight:650">Periksa kembali data pendaftaran.</p>
+                    <p style="margin:0;font-weight:600">Periksa kembali data pendaftaran.</p>
                     <ul>
                         {% for field in form %}
                             {% for error in field.errors %}
@@ -122,12 +166,12 @@
                         autocomplete="email"
                         value="{{ form.email.value|default_if_none:'' }}"
                         placeholder="nama@contoh.com"
-                        {% if form.email.errors %}aria-invalid="true" aria-describedby="email-error"{% endif %}
+                        {% if form.email.errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}
                     >
                     {% if form.email.errors %}
                     <p class="kw-help" id="email-error" style="color:var(--kw-danger-text)" role="alert">{{ form.email.errors.0 }}</p>
                     {% else %}
-                    <p class="kw-help">Gunakan email aktif yang Anda kendalikan.</p>
+                    <p class="kw-help" id="email-help">Gunakan email aktif yang Anda kendalikan.</p>
                     {% endif %}
                 </div>
 
@@ -142,7 +186,7 @@
                             required
                             autocomplete="new-password"
                             placeholder="Buat kata sandi"
-                            aria-describedby="{% if form.password1.errors %}password-toggle-1{% else %}password-help password-toggle-1{% endif %}"
+                            aria-describedby="{% if form.password1.errors %}password1-error{% else %}password-help{% endif %}"
                             {% if form.password1.errors %}aria-invalid="true"{% endif %}
                         >
                         <button
@@ -150,14 +194,14 @@
                             id="password-toggle-1"
                             type="button"
                             data-toggle-password="password1"
-                            aria-label="Tampilkan kata sandi"
+                            aria-label="Ubah visibilitas sandi"
                             aria-pressed="false"
                         >
                             Tampilkan
                         </button>
                     </div>
                     {% if form.password1.errors %}
-                    <p class="kw-help" style="color:var(--kw-danger-text)" role="alert">{{ form.password1.errors.0 }}</p>
+                    <p class="kw-help" id="password1-error" style="color:var(--kw-danger-text)" role="alert">{{ form.password1.errors.0 }}</p>
                     {% else %}
                     <p class="kw-help" id="password-help">Minimal 8 karakter, tidak terlalu umum, dan tidak seluruhnya angka.</p>
                     {% endif %}
@@ -174,26 +218,25 @@
                             required
                             autocomplete="new-password"
                             placeholder="Ulangi kata sandi"
-                            aria-describedby="password-toggle-2"
-                            {% if form.password2.errors %}aria-invalid="true"{% endif %}
+                            {% if form.password2.errors %}aria-invalid="true" aria-describedby="password2-error"{% endif %}
                         >
                         <button
                             class="kw-auth__toggle"
                             id="password-toggle-2"
                             type="button"
                             data-toggle-password="password2"
-                            aria-label="Tampilkan kata sandi"
+                            aria-label="Ubah visibilitas sandi"
                             aria-pressed="false"
                         >
                             Tampilkan
                         </button>
                     </div>
                     {% if form.password2.errors %}
-                    <p class="kw-help" style="color:var(--kw-danger-text)" role="alert">{{ form.password2.errors.0 }}</p>
+                    <p class="kw-help" id="password2-error" style="color:var(--kw-danger-text)" role="alert">{{ form.password2.errors.0 }}</p>
                     {% endif %}
                 </div>
 
-                <button class="kw-btn kw-btn--primary kw-btn--block" type="submit" style="min-height:42px;margin-top:3px">
+                <button class="kw-btn kw-btn--primary kw-btn--block" type="submit" style="min-height:42px;margin-top:4px">
                     Daftar
                 </button>
             </form>
@@ -204,9 +247,9 @@
             </p>
         </div>
 
-        <p class="kw-auth__legal">
-            Dengan mendaftar, Anda memahami bahwa aktivasi akun dilakukan oleh administrator
-            KataWarga, bukan otomatis.
+        <p class="kw-auth__legal" style="max-width:420px;margin-top:16px">
+            Dengan mendaftar, Anda memahami bahwa aktivasi akun dilakukan oleh Product Owner
+            atau administrator KataWarga, bukan otomatis.
         </p>
     </section>
 </main>

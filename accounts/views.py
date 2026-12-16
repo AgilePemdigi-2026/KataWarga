@@ -135,6 +135,14 @@ def login_view(request):
     )
 
 
+# LUPA KATA SANDI
+def forgot_password_view(request):
+    if request.user.is_authenticated:
+        return redirect(role_home_url(_get_acting_role(request)))
+
+    return render(request, "accounts/forgot_password.html")
+
+
 # SIGN UP
 def signup_view(request):
     if request.method == "POST":

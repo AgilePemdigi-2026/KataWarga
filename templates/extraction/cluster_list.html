@@ -3,7 +3,7 @@
 {% block title %}Clustering — KataWarga{% endblock %}
 
 {% block content %}
-<div class="kw-stack" style="gap:20px">
+<div class="kw-stack" style="gap:20px" data-view-scope>
 
     <header class="kw-page-head" style="margin-bottom:0">
         <div>
@@ -33,174 +33,327 @@
         </div>
     </header>
 
-    <form method="get" action="{% url 'extraction:cluster_list' %}" class="kw-filter-bar">
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="aplikasi">Aplikasi</label>
-            <select class="kw-select" id="aplikasi" name="aplikasi" data-auto-submit>
-                <option value="">Semua aplikasi</option>
+    <!-- ==================================================================
+         AIRBNB QUICK-CATEGORY RAIL + FILTER SHEET TRIGGER + VIEW SWITCHER
+         ================================================================== -->
+    <div class="kw-stack" style="gap:12px">
+        <div class="kw-category-bar" style="flex-wrap:wrap">
+            <nav class="kw-category-rail" aria-label="Filter cepat cluster">
+                <a
+                    class="kw-category-pill {% if not selected_app and not selected_jenis %}is-active{% endif %}"
+                    href="?{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_ukuran %}ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                >
+                    Semua
+                </a>
                 {% for app in apps %}
-                <option value="{{ app.package_name }}" {% if selected_app == app.package_name %}selected{% endif %}>{{ app.nama_aplikasi }}</option>
+                <a
+                    class="kw-category-pill {% if selected_app == app.package_name %}is-active{% endif %}"
+                    href="?aplikasi={{ app.package_name|urlencode }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                >
+                    {{ app.nama_aplikasi }}
+                </a>
                 {% endfor %}
-            </select>
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="status">Status cluster</label>
-            <select class="kw-select" id="status" name="status" data-auto-submit>
-                <option value="">Semua status</option>
-                {% for code, label in status_choices %}
-                <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="jenis">Jenis kebutuhan</label>
-            <select class="kw-select" id="jenis" name="jenis" data-auto-submit>
-                <option value="">Bug &amp; Fitur</option>
-                {% for code, label in jenis_choices %}
-                <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="ukuran">Ukuran cluster</label>
-            <select class="kw-select" id="ukuran" name="ukuran" data-auto-submit>
-                <option value="">Semua ukuran</option>
-                <option value="2" {% if selected_ukuran == '2' %}selected{% endif %}>Minimal 2 anggota</option>
-                <option value="5" {% if selected_ukuran == '5' %}selected{% endif %}>Minimal 5 anggota</option>
-                <option value="10" {% if selected_ukuran == '10' %}selected{% endif %}>Minimal 10 anggota</option>
-            </select>
-        </div>
-        <div class="kw-inline">
-            <button class="kw-btn kw-btn--secondary kw-btn--sm" type="submit">
-                <svg aria-hidden="true"><use href="#icon-filter"></use></svg>
-                Terapkan
-            </button>
-            {% if selected_app or selected_status or selected_jenis or selected_ukuran %}
-            <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset</a>
-            {% endif %}
-        </div>
-        <span class="kw-badge kw-badge--neutral" style="margin-left:auto">{{ page_obj.paginator.count }} cluster</span>
-    </form>
+                <span aria-hidden="true" style="width:1px;height:18px;background:var(--kw-border);margin:0 4px;flex:0 0 auto"></span>
+                <a
+                    class="kw-category-pill {% if selected_jenis == 'BUG' %}is-active{% endif %}"
+                    href="?jenis=BUG{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                >
+                    <span class="kw-status-dot" style="color:var(--kw-danger)" aria-hidden="true"></span>
+                    Bug
+                </a>
+                <a
+                    class="kw-category-pill {% if selected_jenis == 'FITUR' %}is-active{% endif %}"
+                    href="?jenis=FITUR{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                >
+                    <span class="kw-status-dot" style="color:var(--kw-info)" aria-hidden="true"></span>
+                    Fitur
+                </a>
+            </nav>
 
-    <div class="kw-grid kw-grid--2">
-        {% for cluster in page_obj %}
-        <article class="kw-card kw-cluster-card">
-            <div class="kw-card__head kw-cluster-card__head">
-                <div style="min-width:0">
-                    <p class="kw-eyebrow" style="margin-bottom:2px">Cluster #{{ cluster.pk }}</p>
-                    <h2 class="kw-card__title" style="font-size:15px">{{ cluster.nama_topik }}</h2>
-                    <div class="kw-inline kw-text-xs" style="margin-top:7px">
+            <div class="kw-inline" style="flex:0 0 auto;padding-bottom:8px;gap:8px">
+                <button
+                    type="button"
+                    class="kw-filter-trigger {% if selected_status or selected_ukuran %}has-active{% endif %}"
+                    data-modal-open="cluster-filter-modal"
+                    aria-haspopup="dialog"
+                >
+                    <svg aria-hidden="true"><use href="#icon-sliders-horizontal"></use></svg>
+                    <span>Filter</span>
+                    {% if selected_status and selected_ukuran %}
+                    <span class="kw-filter-trigger__badge">2</span>
+                    {% elif selected_status or selected_ukuran %}
+                    <span class="kw-filter-trigger__badge">1</span>
+                    {% endif %}
+                </button>
+
+                <div class="kw-view-switch" data-view-switcher="clusters" role="group" aria-label="Mode tampilan daftar cluster">
+                    <button type="button" class="kw-view-switch__btn is-active" data-view-btn="table" aria-pressed="true">
+                        <svg aria-hidden="true"><use href="#icon-table"></use></svg>
+                        <span>Tabel</span>
+                    </button>
+                    <button type="button" class="kw-view-switch__btn" data-view-btn="card" aria-pressed="false">
+                        <svg aria-hidden="true"><use href="#icon-grid"></use></svg>
+                        <span>Kartu</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Filter Chips & Result Count -->
+        <div class="kw-between" style="gap:10px">
+            <div class="kw-active-filters" aria-label="Filter aktif">
+                {% if selected_app %}
+                <span class="kw-filter-chip">
+                    <span>Aplikasi: {% for app in apps %}{% if app.package_name == selected_app %}{{ app.nama_aplikasi }}{% endif %}{% endfor %}</span>
+                    <a
+                        class="kw-filter-chip__remove"
+                        aria-label="Hapus filter aplikasi"
+                        href="?{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}&amp;{% endif %}{% if selected_ukuran %}ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                    >
+                        <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                    </a>
+                </span>
+                {% endif %}
+                {% if selected_jenis %}
+                <span class="kw-filter-chip">
+                    <span>Jenis: {% if selected_jenis == 'BUG' %}Pelaporan Bug{% else %}Request Fitur{% endif %}</span>
+                    <a
+                        class="kw-filter-chip__remove"
+                        aria-label="Hapus filter jenis"
+                        href="?{% if selected_app %}aplikasi={{ selected_app|urlencode }}&amp;{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_ukuran %}ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                    >
+                        <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                    </a>
+                </span>
+                {% endif %}
+                {% if selected_status %}
+                <span class="kw-filter-chip">
+                    <span>Status: {% for code, label in status_choices %}{% if code == selected_status %}{{ label }}{% endif %}{% endfor %}</span>
+                    <a
+                        class="kw-filter-chip__remove"
+                        aria-label="Hapus filter status"
+                        href="?{% if selected_app %}aplikasi={{ selected_app|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}&amp;{% endif %}{% if selected_ukuran %}ukuran={{ selected_ukuran|urlencode }}{% endif %}"
+                    >
+                        <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                    </a>
+                </span>
+                {% endif %}
+                {% if selected_ukuran %}
+                <span class="kw-filter-chip">
+                    <span>Minimal {{ selected_ukuran }} anggota</span>
+                    <a
+                        class="kw-filter-chip__remove"
+                        aria-label="Hapus filter ukuran"
+                        href="?{% if selected_app %}aplikasi={{ selected_app|urlencode }}&amp;{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}{% endif %}"
+                    >
+                        <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                    </a>
+                </span>
+                {% endif %}
+                {% if selected_app or selected_status or selected_jenis or selected_ukuran %}
+                <a class="kw-btn kw-btn--ghost kw-btn--xs" href="{% url 'extraction:cluster_list' %}">Hapus semua</a>
+                {% else %}
+                <span class="kw-text-xs kw-muted">Diurutkan dari cluster dengan anggota terbanyak.</span>
+                {% endif %}
+            </div>
+
+            <span class="kw-badge kw-badge--neutral kw-mono">{{ page_obj.paginator.count }} cluster</span>
+        </div>
+    </div>
+
+    {% if page_obj.object_list %}
+    <!-- ==================================================================
+         NOTION TABLE VIEW (Default)
+         ================================================================== -->
+    <div class="kw-view-panel is-active" data-view-panel="table" data-view-group="clusters">
+        <div class="kw-card" style="overflow:hidden">
+            <div class="kw-table-wrap">
+                <table class="kw-table">
+                    <thead>
+                        <tr>
+                            <th>Topik Cluster</th>
+                            <th>Aplikasi</th>
+                            <th>Jenis</th>
+                            <th style="text-align:right">Anggota</th>
+                            <th style="text-align:right">Skor</th>
+                            <th>Status</th>
+                            <th>User Story</th>
+                            <th style="text-align:right">Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cluster in page_obj %}
+                        <tr>
+                            <td style="min-width:240px">
+                                <a class="kw-font-semibold kw-text" href="{% url 'extraction:cluster_detail' cluster.pk %}">
+                                    {{ cluster.nama_topik }}
+                                </a>
+                                <div class="kw-mono kw-text-xs kw-muted" style="margin-top:2px">
+                                    #{{ cluster.pk }} &middot; {{ cluster.tanggal_dibuat|date:"d M Y" }}
+                                </div>
+                            </td>
+                            <td>
+                                {% with app=cluster.aplikasi_efektif %}
+                                {% if app %}
+                                {% include 'partials/_app_badge.html' with app=app %}
+                                {% else %}
+                                <span class="kw-muted">—</span>
+                                {% endif %}
+                                {% endwith %}
+                            </td>
+                            <td>
+                                {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster compact=True %}
+                            </td>
+                            <td class="kw-table__num">{{ cluster.jumlah_anggota }}</td>
+                            <td class="kw-table__num">{{ cluster.skor_signifikansi }}</td>
+                            <td>
+                                <span class="kw-status-dot-label {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-status-dot-label--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-status-dot-label--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-status-dot-label--accent{% else %}kw-status-dot-label--neutral{% endif %}">
+                                    {{ cluster.get_status_cluster_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if cluster.user_story %}
+                                <span class="kw-status-dot-label kw-status-dot-label--success">Tersusun</span>
+                                {% else %}
+                                <span class="kw-text-xs kw-muted">Belum</span>
+                                {% endif %}
+                            </td>
+                            <td style="text-align:right;white-space:nowrap">
+                                <a class="kw-btn kw-btn--ghost kw-btn--xs" href="{% url 'extraction:cluster_detail' cluster.pk %}">
+                                    Detail
+                                    <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================================================================
+         NOTION CARD VIEW
+         ================================================================== -->
+    <div class="kw-view-panel" data-view-panel="card" data-view-group="clusters" hidden>
+        <div class="kw-grid kw-grid--2">
+            {% for cluster in page_obj %}
+            <article class="kw-card kw-cluster-card" style="display:flex;flex-direction:column">
+                <div class="kw-card__head" style="flex-direction:column;align-items:stretch;gap:10px">
+                    <div class="kw-between" style="gap:8px;align-items:center">
                         {% with app=cluster.aplikasi_efektif %}
                         {% if app %}
                         {% include 'partials/_app_badge.html' with app=app %}
+                        {% else %}
+                        <span class="kw-mono kw-text-xs kw-muted">Cluster #{{ cluster.pk }}</span>
                         {% endif %}
                         {% endwith %}
-                        <span class="kw-chip">
-                            <svg aria-hidden="true"><use href="#icon-users"></use></svg>
-                            {{ cluster.jumlah_anggota }} anggota
-                        </span>
-                        <span class="kw-chip">
-                            <svg aria-hidden="true"><use href="#icon-chart"></use></svg>
-                            Skor {{ cluster.skor_signifikansi }}
-                        </span>
-                        {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}
-                    </div>
-                </div>
-                <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
-                    {{ cluster.get_status_cluster_display }}
-                </span>
-            </div>
-            <div class="kw-card__body kw-stack" style="gap:12px">
-                <div class="kw-inline kw-text-xs">
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
-                        Dibuat {{ cluster.tanggal_dibuat|date:"d M Y H:i" }}
-                    </span>
-                </div>
-
-                {% with story=cluster.user_story %}
-                {% if story %}
-                <div class="kw-cluster-story">
-                    <p class="kw-cluster-story__label">Representative User Story</p>
-                    <p class="kw-cluster-story__text">{{ story.kalimat }}</p>
-                    <div class="kw-inline" style="margin-top:7px">
-                        <span class="kw-badge {% if story.status_persetujuan == 'DISETUJUI' %}kw-badge--success{% elif story.status_persetujuan == 'DIABAIKAN' %}kw-badge--neutral{% else %}kw-badge--info{% endif %}">
-                            {{ story.get_status_persetujuan_display }}
-                        </span>
-                        <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
-                            Prioritas {{ story.get_kategori_prioritas_display }}
+                        <span class="kw-status-dot-label kw-text-xs {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-status-dot-label--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-status-dot-label--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-status-dot-label--accent{% else %}kw-status-dot-label--neutral{% endif %}">
+                            {{ cluster.get_status_cluster_display }}
                         </span>
                     </div>
+                    <h2 class="kw-card__title" style="font-size:15.5px">{{ cluster.nama_topik }}</h2>
                 </div>
-                {% else %}
-                <p class="kw-help" style="margin:0">
-                    Cluster ini belum memiliki User Story. Validasi cluster terlebih dahulu
-                    agar dapat disusun menjadi User Story.
-                </p>
-                {% endif %}
-                {% endwith %}
 
-                <div>
-                    <p class="kw-label" style="margin-bottom:6px">Contoh komentar anggota</p>
-                    {% for anggota in cluster.anggota_set.all|slice:":2" %}
-                    <div class="kw-review">
-                        <div class="kw-review__meta">
-                            <span>{{ anggota.hasil_ekstraksi.ulasan.aplikasi.nama_aplikasi }}</span>
-                            <span class="kw-inline" style="gap:3px">
-                                <svg aria-hidden="true" style="display:inline;width:9px;height:9px;vertical-align:-1px"><use href="#icon-star"></use></svg>
-                                {{ anggota.hasil_ekstraksi.ulasan.skor_bintang }}/5
+                <div class="kw-card__body" style="display:flex;flex-direction:column;gap:14px;flex:1">
+                    <div class="kw-inline kw-text-xs kw-muted" style="gap:6px 10px">
+                        <span class="kw-mono">#{{ cluster.pk }}</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span class="kw-mono">{{ cluster.jumlah_anggota }} anggota</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span class="kw-mono">Skor {{ cluster.skor_signifikansi }}</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span class="kw-mono">{{ cluster.tanggal_dibuat|date:"d M Y" }}</span>
+                    </div>
+
+                    <div>{% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}</div>
+
+                    {% with story=cluster.user_story %}
+                    {% if story %}
+                    <div class="kw-stack" style="gap:8px">
+                        <p class="kw-eyebrow" style="margin:0">Representative User Story</p>
+                        <blockquote class="kw-story-quote" style="font-size:1.05rem;padding:4px 0 4px 14px">
+                            {{ story.kalimat }}
+                        </blockquote>
+                        <div class="kw-inline kw-text-xs" style="gap:12px">
+                            <span class="kw-status-dot-label kw-text-xs {% if story.status_persetujuan == 'DISETUJUI' %}kw-status-dot-label--success{% elif story.status_persetujuan == 'DIABAIKAN' %}kw-status-dot-label--neutral{% else %}kw-status-dot-label--info{% endif %}">
+                                {{ story.get_status_persetujuan_display }}
+                            </span>
+                            <span class="kw-status-dot-label kw-text-xs {% if story.kategori_prioritas == 'TINGGI' %}kw-status-dot-label--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-status-dot-label--warning{% else %}kw-status-dot-label--success{% endif %}">
+                                Prioritas {{ story.get_kategori_prioritas_display }}
                             </span>
                         </div>
-                        <p class="kw-review__text">“{{ anggota.hasil_ekstraksi.ulasan.isi_ulasan|truncatechars:180 }}”</p>
                     </div>
-                    {% empty %}
-                    <p class="kw-help" style="margin:0">Belum ada anggota cluster.</p>
-                    {% endfor %}
-                </div>
+                    {% else %}
+                    <p class="kw-help" style="margin:0">
+                        Cluster ini belum memiliki User Story. Validasi cluster terlebih dahulu
+                        agar dapat disusun menjadi User Story.
+                    </p>
+                    {% endif %}
+                    {% endwith %}
 
-                <div class="kw-divider" style="margin:0"></div>
-                <div class="kw-inline" style="justify-content:flex-end">
-                    <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:cluster_detail' cluster.pk %}">
-                        Lihat Detail Cluster
-                        <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-                    </a>
+                    <div>
+                        <p class="kw-label" style="margin-bottom:6px">Contoh komentar anggota</p>
+                        {% for anggota in cluster.anggota_set.all|slice:":2" %}
+                        <div class="kw-review">
+                            <div class="kw-review__meta">
+                                <span>{{ anggota.hasil_ekstraksi.ulasan.aplikasi.nama_aplikasi }}</span>
+                                <span class="kw-inline kw-mono" style="gap:4px">
+                                    <svg aria-hidden="true" style="width:12px;height:12px;color:var(--kw-warning)"><use href="#icon-star"></use></svg>
+                                    {{ anggota.hasil_ekstraksi.ulasan.skor_bintang }}/5
+                                </span>
+                            </div>
+                            <p class="kw-review__text">“{{ anggota.hasil_ekstraksi.ulasan.isi_ulasan|truncatechars:160 }}”</p>
+                        </div>
+                        {% empty %}
+                        <p class="kw-help" style="margin:0">Belum ada anggota cluster.</p>
+                        {% endfor %}
+                    </div>
+
+                    <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--kw-border-soft);display:flex;justify-content:flex-end">
+                        <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_detail' cluster.pk %}">
+                            Lihat Detail Cluster
+                            <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                        </a>
+                    </div>
                 </div>
-            </div>
-        </article>
-        {% empty %}
-        <div class="kw-empty" style="grid-column:1/-1">
-            <span class="kw-empty__icon">
-                <svg aria-hidden="true"><use href="#icon-clustering"></use></svg>
-            </span>
-            {% if selected_jenis %}
-            <p class="kw-empty__title">Tidak ada cluster dengan jenis ini</p>
-            <p class="kw-empty__text">
-                Belum ada cluster yang anggotanya terklasifikasi sebagai {% if selected_jenis == 'BUG' %}Pelaporan Bug{% else %}Request Fitur{% endif %}{% if selected_app or selected_status or selected_ukuran %} pada kombinasi filter saat ini{% endif %}.
-            </p>
-            {% elif selected_app or selected_status or selected_ukuran %}
-            <p class="kw-empty__title">Tidak ada cluster yang cocok</p>
-            <p class="kw-empty__text">
-                Tidak ada cluster yang memenuhi kombinasi filter yang dipilih saat ini.
-            </p>
-            {% else %}
-            <p class="kw-empty__title">Belum ada cluster</p>
-            <p class="kw-empty__text">
-                Jalankan ekstraksi dan clustering dari halaman Extraction Pipeline.
-            </p>
-            {% endif %}
-            <div class="kw-actions" style="justify-content:center">
-                <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:pipeline' %}">Buka Extraction Pipeline</a>
-                {% if selected_app or selected_status or selected_jenis or selected_ukuran %}
-                <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset filter</a>
-                {% endif %}
-            </div>
+            </article>
+            {% endfor %}
         </div>
-        {% endfor %}
     </div>
+    {% else %}
+    <div class="kw-empty">
+        <span class="kw-empty__icon">
+            <svg aria-hidden="true"><use href="#icon-clustering"></use></svg>
+        </span>
+        {% if selected_jenis %}
+        <p class="kw-empty__title">Tidak ada cluster dengan jenis ini</p>
+        <p class="kw-empty__text">
+            Belum ada cluster yang anggotanya terklasifikasi sebagai {% if selected_jenis == 'BUG' %}Pelaporan Bug{% else %}Request Fitur{% endif %}{% if selected_app or selected_status or selected_ukuran %} pada kombinasi filter saat ini{% endif %}.
+        </p>
+        {% elif selected_app or selected_status or selected_ukuran %}
+        <p class="kw-empty__title">Tidak ada cluster yang cocok</p>
+        <p class="kw-empty__text">
+            Tidak ada cluster yang memenuhi kombinasi filter yang dipilih saat ini.
+        </p>
+        {% else %}
+        <p class="kw-empty__title">Belum ada cluster</p>
+        <p class="kw-empty__text">
+            Jalankan ekstraksi dan clustering dari halaman Extraction Pipeline.
+        </p>
+        {% endif %}
+        <div class="kw-actions kw-empty__action" style="justify-content:center">
+            <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:pipeline' %}">Buka Extraction Pipeline</a>
+            {% if selected_app or selected_status or selected_jenis or selected_ukuran %}
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">Reset filter</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 
     {% if page_obj.paginator.num_pages > 1 %}
     <div class="kw-between">
-        <p class="kw-help" style="margin:0">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
+        <p class="kw-help kw-mono" style="margin:0">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
         <div class="kw-inline">
             {% if page_obj.has_previous %}
             <a class="kw-btn kw-btn--secondary kw-btn--sm" href="?page={{ page_obj.previous_page_number }}{% if selected_app %}&amp;aplikasi={{ selected_app|urlencode }}{% endif %}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if selected_ukuran %}&amp;ukuran={{ selected_ukuran|urlencode }}{% endif %}">
@@ -217,5 +370,77 @@
         </div>
     </div>
     {% endif %}
+</div>
+
+<!-- ======================================================================
+     AIRBNB FILTER SHEET MODAL (#cluster-filter-modal)
+     ====================================================================== -->
+<div class="kw-modal" id="cluster-filter-modal" aria-hidden="true">
+    <div class="kw-modal__backdrop" data-modal-close></div>
+    <div class="kw-modal__panel" role="dialog" aria-modal="true" aria-labelledby="cluster-filter-title">
+        <div class="kw-modal__head">
+            <div>
+                <h2 class="kw-modal__title" id="cluster-filter-title">Filter Cluster</h2>
+                <p class="kw-modal__desc">Kombinasikan filter aplikasi, status validasi, jenis kebutuhan, dan ukuran cluster.</p>
+            </div>
+            <button type="button" class="kw-iconbtn kw-iconbtn--ghost kw-modal__close" data-modal-close aria-label="Tutup filter">
+                <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+            </button>
+        </div>
+
+        <form method="get" action="{% url 'extraction:cluster_list' %}" data-filter-form="clusters">
+            <div class="kw-modal__body">
+                <div class="kw-filter-sheet__section">
+                    <label class="kw-filter-sheet__title" style="display:block" for="modal-aplikasi">Aplikasi</label>
+                    <select class="kw-select" id="modal-aplikasi" name="aplikasi" data-modal-autofocus>
+                        <option value="">Semua aplikasi</option>
+                        {% for app in apps %}
+                        <option value="{{ app.package_name }}" {% if selected_app == app.package_name %}selected{% endif %}>{{ app.nama_aplikasi }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="kw-filter-sheet__section">
+                    <label class="kw-filter-sheet__title" style="display:block" for="modal-status">Status cluster</label>
+                    <select class="kw-select" id="modal-status" name="status">
+                        <option value="">Semua status</option>
+                        {% for code, label in status_choices %}
+                        <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="kw-filter-sheet__section">
+                    <label class="kw-filter-sheet__title" style="display:block" for="modal-jenis">Jenis kebutuhan</label>
+                    <select class="kw-select" id="modal-jenis" name="jenis">
+                        <option value="">Bug &amp; Fitur</option>
+                        {% for code, label in jenis_choices %}
+                        <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="kw-filter-sheet__section">
+                    <label class="kw-filter-sheet__title" style="display:block" for="modal-ukuran">Ukuran cluster</label>
+                    <select class="kw-select" id="modal-ukuran" name="ukuran">
+                        <option value="">Semua ukuran</option>
+                        <option value="2" {% if selected_ukuran == '2' %}selected{% endif %}>Minimal 2 anggota</option>
+                        <option value="5" {% if selected_ukuran == '5' %}selected{% endif %}>Minimal 5 anggota</option>
+                        <option value="10" {% if selected_ukuran == '10' %}selected{% endif %}>Minimal 10 anggota</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="kw-filter-sheet__foot">
+                <button type="button" class="kw-btn kw-btn--ghost kw-btn--sm" data-modal-reset>
+                    Hapus semua
+                </button>
+                <button type="submit" class="kw-btn kw-btn--primary kw-btn--sm">
+                    <span>Tampilkan hasil</span>
+                    <span class="kw-filter-trigger__badge" data-filter-live-count="clusters" style="background:rgba(255,255,255,0.22)" hidden>0</span>
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 {% endblock %}

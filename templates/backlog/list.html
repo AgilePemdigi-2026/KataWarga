@@ -3,22 +3,21 @@
 {% block title %}Sprint Backlog — KataWarga{% endblock %}
 
 {% block content %}
-<div class="kw-stack" style="gap:20px">
+<div class="kw-stack" style="gap:18px" data-view-scope data-backlog-filter-root>
 
     <header class="kw-page-head" style="margin-bottom:0">
         <div>
-            <p class="kw-eyebrow">Sprint Backlog</p>
             <h1 class="kw-title">Sprint Backlog</h1>
             <p class="kw-subtitle">
                 Daftar User Story yang sudah disetujui Product Owner dan siap dikerjakan
-                oleh Tim Developer. Urutan kartu mengikuti skor prioritas tertinggi.
+                oleh Tim Developer. Urutan item mengikuti skor prioritas tertinggi.
             </p>
         </div>
         <div class="kw-actions">
             <span class="kw-chip">
                 <svg aria-hidden="true"><use href="#icon-backlog"></use></svg>
                 Total item
-                <strong class="kw-text">{{ backlog_items|length }}</strong>
+                <strong class="kw-text kw-mono">{{ backlog_items|length }}</strong>
             </span>
             {% if is_po %}
             <a class="kw-btn kw-btn--secondary" href="{% url 'stories:board' %}">
@@ -39,131 +38,325 @@
     </div>
     {% endif %}
 
-    <div class="kw-grid kw-grid--2">
-        {% for item in backlog_items %}
-        <article class="kw-card">
-            <div class="kw-card__head" style="align-items:flex-start">
-                <div class="kw-inline" style="gap:7px;flex-wrap:wrap">
-                    {% include 'partials/_app_badge.html' with app=item.user_story.cluster.aplikasi_efektif %}
-                    <span class="kw-badge {% if item.user_story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif item.user_story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
-                        Prioritas {{ item.user_story.get_kategori_prioritas_display }}
-                    </span>
-                    <span class="kw-badge {% if item.status_eksekusi == 'SELESAI' %}kw-badge--success{% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}kw-badge--info{% else %}kw-badge--accent{% endif %}">
-                        {{ item.get_status_eksekusi_display }}
-                    </span>
-                    {% if item.user_story.sudah_disunting %}
-                    <span class="kw-badge kw-badge--accent">
-                        <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
-                        Edited
-                    </span>
-                    {% endif %}
-                </div>
-                <span class="kw-chip" title="Skor prioritas">
-                    <svg aria-hidden="true"><use href="#icon-chart"></use></svg>
-                    <strong class="kw-text kw-tabular">{{ item.user_story.skor_prioritas }}</strong>
-                </span>
-            </div>
+    <!-- Airbnb Quick Status Filter Rail + Notion View Switcher -->
+    <div class="kw-category-bar" style="flex-wrap:wrap;row-gap:8px">
+        <div class="kw-category-rail" role="tablist" aria-label="Filter status pengerjaan backlog">
+            <button type="button" class="kw-category-pill is-active" role="tab" aria-selected="true" data-backlog-filter="">
+                Semua
+                <span class="kw-category-pill__count" data-backlog-count="">{{ backlog_items|length }}</span>
+            </button>
+            <button type="button" class="kw-category-pill" role="tab" aria-selected="false" data-backlog-filter="SIAP_DIEKSEKUSI">
+                <span class="kw-status-dot-label kw-status-dot-label--accent" style="color:inherit;font-size:inherit;font-weight:inherit">Siap Dieksekusi</span>
+                <span class="kw-category-pill__count" data-backlog-count="SIAP_DIEKSEKUSI"></span>
+            </button>
+            <button type="button" class="kw-category-pill" role="tab" aria-selected="false" data-backlog-filter="SEDANG_DIKERJAKAN">
+                <span class="kw-status-dot-label kw-status-dot-label--info" style="color:inherit;font-size:inherit;font-weight:inherit">Sedang Dikerjakan</span>
+                <span class="kw-category-pill__count" data-backlog-count="SEDANG_DIKERJAKAN"></span>
+            </button>
+            <button type="button" class="kw-category-pill" role="tab" aria-selected="false" data-backlog-filter="SELESAI">
+                <span class="kw-status-dot-label kw-status-dot-label--success" style="color:inherit;font-size:inherit;font-weight:inherit">Selesai</span>
+                <span class="kw-category-pill__count" data-backlog-count="SELESAI"></span>
+            </button>
+        </div>
 
-            <div class="kw-card__body kw-stack" style="gap:11px">
-                <p class="kw-review__text" style="margin:0;font-size:12px;color:var(--kw-text-2)">
-                    Sebagai <strong class="kw-text">{{ item.user_story.peran }}</strong>,
-                    saya ingin <strong class="kw-text">{{ item.user_story.kebutuhan }}</strong>{% if item.user_story.alasan %},
-                    supaya <strong class="kw-text">{{ item.user_story.alasan }}</strong>{% endif %}.
-                </p>
+        <div class="kw-view-switch" data-view-switcher="sprint-backlog" role="group" aria-label="Pilih tampilan sprint backlog" style="margin-bottom:6px">
+            <button type="button" class="kw-view-switch__btn is-active" data-view-btn="cards" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#icon-grid"></use></svg>
+                Kartu
+            </button>
+            <button type="button" class="kw-view-switch__btn" data-view-btn="table" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#icon-table"></use></svg>
+                Tabel
+            </button>
+        </div>
+    </div>
 
-                <div class="kw-inline kw-text-xs kw-muted">
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-clustering"></use></svg>
-                        {{ item.user_story.cluster.nama_topik }}
-                    </span>
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
-                        Masuk {{ item.tanggal_masuk_backlog|date:"d M Y" }}
-                    </span>
-                </div>
-
-                <div class="kw-divider" style="margin:0"></div>
-
-                <div class="kw-stack" style="gap:5px">
-                    {% if item.pengguna %}
-                    <div class="kw-between kw-text-xs">
-                        <span class="kw-muted">Pengerja</span>
-                        <span class="kw-text" style="font-weight:600">{{ item.pengguna.username }}</span>
+    {% if backlog_items %}
+    <!-- ==================================================================
+         PANEL 1: KARTU VIEW (Equal-Height Architectural 2-Column Grid)
+         ================================================================== -->
+    <div class="kw-view-panel is-active" data-view-panel="cards" data-view-group="sprint-backlog">
+        <div class="kw-grid kw-grid--2" style="align-items:stretch">
+            {% for item in backlog_items %}
+            <article
+                class="kw-card"
+                data-backlog-card
+                data-status="{{ item.status_eksekusi }}"
+                style="display:flex;flex-direction:column;height:100%"
+            >
+                <div class="kw-card__head" style="align-items:center">
+                    <div class="kw-inline" style="gap:8px;min-width:0">
+                        {% include 'partials/_app_badge.html' with app=item.user_story.cluster.aplikasi_efektif %}
+                        <span class="kw-status-dot-label {% if item.status_eksekusi == 'SELESAI' %}kw-status-dot-label--success{% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}kw-status-dot-label--info{% else %}kw-status-dot-label--accent{% endif %}" style="font-size:12.5px">
+                            {{ item.get_status_eksekusi_display }}
+                        </span>
                     </div>
-                    {% endif %}
-                    {% if item.tanggal_mulai_dikerjakan %}
-                    <div class="kw-between kw-text-xs">
-                        <span class="kw-muted">Mulai</span>
-                        <span class="kw-text">{{ item.tanggal_mulai_dikerjakan|date:"d M Y, H:i" }}</span>
-                    </div>
-                    {% endif %}
-                    {% if item.tanggal_selesai %}
-                    <div class="kw-between kw-text-xs">
-                        <span class="kw-muted">Selesai</span>
-                        <span style="color:var(--kw-success-text);font-weight:600">{{ item.tanggal_selesai|date:"d M Y, H:i" }}</span>
-                    </div>
-                    {% endif %}
+                    <span class="kw-mono kw-text" title="Skor prioritas" style="font-size:15px;font-weight:700;flex:0 0 auto">
+                        {{ item.user_story.skor_prioritas }}
+                    </span>
                 </div>
 
-                <div>
-                    {% if can_execute %}
-                        {% if item.status_eksekusi == 'SIAP_DIEKSEKUSI' %}
-                        <form method="post" action="{% url 'backlog:mulai' item.pk %}">
-                            {% csrf_token %}
-                            <button class="kw-btn kw-btn--primary kw-btn--block" type="submit">
-                                <svg aria-hidden="true"><use href="#icon-play"></use></svg>
-                                Mulai Kerjakan
-                            </button>
-                        </form>
-                        {% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}
-                        <form method="post" action="{% url 'backlog:selesai' item.pk %}">
-                            {% csrf_token %}
-                            <button class="kw-btn kw-btn--success kw-btn--block" type="submit">
-                                <svg aria-hidden="true"><use href="#icon-check"></use></svg>
-                                Tandai Selesai
-                            </button>
-                        </form>
-                        {% else %}
-                        <div class="kw-banner kw-banner--success" style="justify-content:center">
-                            <svg aria-hidden="true"><use href="#icon-check"></use></svg>
-                            <p style="margin:0">Keluhan pengguna telah ditangani</p>
+                <div class="kw-card__body" style="flex:1;display:flex;flex-direction:column;gap:14px">
+                    <div>
+                        <div class="kw-between" style="gap:8px;align-items:baseline">
+                            <h2 class="kw-card__title">{{ item.user_story.cluster.nama_topik }}</h2>
+                            <span class="kw-status-dot-label {% if item.user_story.kategori_prioritas == 'TINGGI' %}kw-status-dot-label--danger{% elif item.user_story.kategori_prioritas == 'SEDANG' %}kw-status-dot-label--warning{% else %}kw-status-dot-label--success{% endif %}" style="font-size:12px">
+                                {{ item.user_story.get_kategori_prioritas_display }}
+                            </span>
+                        </div>
+                        {% if item.user_story.sudah_disunting %}
+                        <div class="kw-mt-2">
+                            <span class="kw-badge kw-badge--accent">
+                                <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                                Edited
+                            </span>
                         </div>
                         {% endif %}
-                    {% else %}
-                    <div class="kw-banner" style="justify-content:center">
-                        <svg aria-hidden="true"><use href="#icon-inbox"></use></svg>
-                        <p style="margin:0">Mode Product Owner: hanya melihat status eksekusi.</p>
                     </div>
-                    {% endif %}
-                </div>
 
-                <div class="kw-inline" style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
-                    <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'backlog:detail' item.pk %}">
-                        Detail Backlog
-                    </a>
-                    <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'stories:detail' item.user_story.pk %}">
-                        User Story
-                    </a>
+                    <blockquote class="kw-story-quote" style="font-size:15.5px;padding:4px 0 4px 14px">
+                        Sebagai <strong>{{ item.user_story.peran }}</strong>,
+                        saya ingin <strong>{{ item.user_story.kebutuhan }}</strong>{% if item.user_story.alasan %},
+                        supaya <strong>{{ item.user_story.alasan }}</strong>{% endif %}.
+                    </blockquote>
+
+                    <dl class="kw-detail-list" style="margin:0;gap:7px">
+                        <div class="kw-detail-list__row" style="font-size:12.5px">
+                            <dt class="kw-detail-list__label">Masuk backlog</dt>
+                            <dd class="kw-detail-list__value kw-mono" style="margin:0">{{ item.tanggal_masuk_backlog|date:"d M Y" }}</dd>
+                        </div>
+                        {% if item.pengguna %}
+                        <div class="kw-detail-list__row" style="font-size:12.5px">
+                            <dt class="kw-detail-list__label">Pengerja</dt>
+                            <dd class="kw-detail-list__value" style="margin:0;font-weight:600">{{ item.pengguna.username }}</dd>
+                        </div>
+                        {% endif %}
+                        {% if item.tanggal_mulai_dikerjakan %}
+                        <div class="kw-detail-list__row" style="font-size:12.5px">
+                            <dt class="kw-detail-list__label">Mulai</dt>
+                            <dd class="kw-detail-list__value kw-mono" style="margin:0">{{ item.tanggal_mulai_dikerjakan|date:"d M Y, H:i" }}</dd>
+                        </div>
+                        {% endif %}
+                        {% if item.tanggal_selesai %}
+                        <div class="kw-detail-list__row" style="font-size:12.5px">
+                            <dt class="kw-detail-list__label">Selesai</dt>
+                            <dd class="kw-detail-list__value kw-mono" style="margin:0;color:var(--kw-success-text);font-weight:600">{{ item.tanggal_selesai|date:"d M Y, H:i" }}</dd>
+                        </div>
+                        {% endif %}
+                    </dl>
+
+                    <div style="margin-top:auto;padding-top:14px;border-top:1px solid var(--kw-border-soft);display:flex;flex-direction:column;gap:10px">
+                        {% if can_execute %}
+                            {% if item.status_eksekusi == 'SIAP_DIEKSEKUSI' %}
+                            <form method="post" action="{% url 'backlog:mulai' item.pk %}">
+                                {% csrf_token %}
+                                <button class="kw-btn kw-btn--primary kw-btn--block" type="submit">
+                                    <svg aria-hidden="true"><use href="#icon-play"></use></svg>
+                                    Mulai Kerjakan
+                                </button>
+                            </form>
+                            {% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}
+                            <form method="post" action="{% url 'backlog:selesai' item.pk %}">
+                                {% csrf_token %}
+                                <button class="kw-btn kw-btn--success kw-btn--block" type="submit">
+                                    <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+                                    Tandai Selesai
+                                </button>
+                            </form>
+                            {% else %}
+                            <div class="kw-banner kw-banner--success" style="justify-content:center;padding:10px 12px">
+                                <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+                                <p style="margin:0">Keluhan pengguna telah ditangani</p>
+                            </div>
+                            {% endif %}
+                        {% endif %}
+
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'backlog:detail' item.pk %}">
+                                Detail Backlog
+                            </a>
+                            <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'stories:detail' item.user_story.pk %}">
+                                User Story
+                            </a>
+                        </div>
+                    </div>
                 </div>
+            </article>
+            {% endfor %}
+
+            <div class="kw-empty" data-backlog-filter-empty hidden style="grid-column:1/-1">
+                <span class="kw-empty__icon"><svg aria-hidden="true"><use href="#icon-backlog"></use></svg></span>
+                <p class="kw-empty__title">Tidak ada item pada status ini</p>
+                <p class="kw-empty__text">Pilih tab status lain atau klik Semua untuk menampilkan seluruh item Sprint Backlog.</p>
             </div>
-        </article>
-        {% empty %}
-        <div class="kw-empty" style="grid-column:1/-1">
-            <span class="kw-empty__icon">
-                <svg aria-hidden="true"><use href="#icon-backlog"></use></svg>
-            </span>
-            <p class="kw-empty__title">Belum ada item backlog</p>
-            <p class="kw-empty__text">
-                User Story yang disetujui Product Owner akan muncul di sini dan siap dieksekusi.
-                {% if not is_po %}Item muncul setelah Product Owner menyetujui User Story.{% endif %}
-            </p>
-            {% if is_po %}
-            <a class="kw-btn kw-btn--primary kw-btn--sm kw-empty__action" href="{% url 'stories:board' %}">
-                Buka User Story Board
-            </a>
-            {% endif %}
         </div>
-        {% endfor %}
     </div>
+
+    <!-- ==================================================================
+         PANEL 2: NOTION DATABASE TABLE VIEW
+         ================================================================== -->
+    <div class="kw-view-panel" data-view-panel="table" data-view-group="sprint-backlog" hidden>
+        <section class="kw-card" style="overflow:hidden">
+            <div class="kw-table-wrap">
+                <table class="kw-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Aplikasi</th>
+                            <th>Topik &amp; User Story</th>
+                            <th>Prioritas</th>
+                            <th style="text-align:right">Skor</th>
+                            <th>Pengerja &amp; Waktu</th>
+                            <th style="text-align:right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in backlog_items %}
+                        <tr data-backlog-row data-status="{{ item.status_eksekusi }}">
+                            <td>
+                                <span class="kw-status-dot-label {% if item.status_eksekusi == 'SELESAI' %}kw-status-dot-label--success{% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}kw-status-dot-label--info{% else %}kw-status-dot-label--accent{% endif %}">
+                                    {{ item.get_status_eksekusi_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% include 'partials/_app_badge.html' with app=item.user_story.cluster.aplikasi_efektif %}
+                            </td>
+                            <td style="min-width:260px;max-width:440px">
+                                <div class="kw-inline" style="gap:6px;margin-bottom:4px">
+                                    <span class="kw-text kw-font-semibold" style="font-family:var(--kw-font-display);font-size:13.5px">{{ item.user_story.cluster.nama_topik }}</span>
+                                    {% if item.user_story.sudah_disunting %}
+                                    <span class="kw-badge kw-badge--accent">Edited</span>
+                                    {% endif %}
+                                </div>
+                                <p style="margin:0;font-family:var(--kw-font-serif);font-size:14.5px;line-height:1.5;color:var(--kw-text-2)">
+                                    {{ item.user_story.kalimat }}
+                                </p>
+                            </td>
+                            <td>
+                                <span class="kw-status-dot-label {% if item.user_story.kategori_prioritas == 'TINGGI' %}kw-status-dot-label--danger{% elif item.user_story.kategori_prioritas == 'SEDANG' %}kw-status-dot-label--warning{% else %}kw-status-dot-label--success{% endif %}">
+                                    {{ item.user_story.get_kategori_prioritas_display }}
+                                </span>
+                            </td>
+                            <td class="kw-table__num kw-text kw-font-semibold">{{ item.user_story.skor_prioritas }}</td>
+                            <td style="white-space:nowrap">
+                                <div style="display:flex;flex-direction:column;gap:2px">
+                                    <span class="kw-text" style="font-size:13px;font-weight:500">{{ item.pengguna.username|default:"Belum ditugaskan" }}</span>
+                                    <span class="kw-mono kw-muted" style="font-size:12px">
+                                        {% if item.tanggal_selesai %}
+                                        Selesai {{ item.tanggal_selesai|date:"d M Y" }}
+                                        {% elif item.tanggal_mulai_dikerjakan %}
+                                        Mulai {{ item.tanggal_mulai_dikerjakan|date:"d M Y" }}
+                                        {% else %}
+                                        Masuk {{ item.tanggal_masuk_backlog|date:"d M Y" }}
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </td>
+                            <td style="text-align:right;white-space:nowrap">
+                                <div class="kw-inline" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px">
+                                    {% if can_execute %}
+                                        {% if item.status_eksekusi == 'SIAP_DIEKSEKUSI' %}
+                                        <form method="post" action="{% url 'backlog:mulai' item.pk %}">
+                                            {% csrf_token %}
+                                            <button class="kw-btn kw-btn--primary kw-btn--xs" type="submit">Mulai Kerjakan</button>
+                                        </form>
+                                        {% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}
+                                        <form method="post" action="{% url 'backlog:selesai' item.pk %}">
+                                            {% csrf_token %}
+                                            <button class="kw-btn kw-btn--success kw-btn--xs" type="submit">Tandai Selesai</button>
+                                        </form>
+                                        {% endif %}
+                                    {% endif %}
+                                    <a class="kw-btn kw-btn--secondary kw-btn--xs" href="{% url 'backlog:detail' item.pk %}">Detail</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="kw-empty kw-empty--plain" data-backlog-table-empty hidden>
+                <p class="kw-empty__title">Tidak ada item pada status ini</p>
+                <p class="kw-empty__text">Pilih tab status lain atau klik Semua untuk menampilkan seluruh item Sprint Backlog.</p>
+            </div>
+        </section>
+    </div>
+    {% else %}
+    <div class="kw-empty">
+        <span class="kw-empty__icon">
+            <svg aria-hidden="true"><use href="#icon-backlog"></use></svg>
+        </span>
+        <p class="kw-empty__title">Belum ada item backlog</p>
+        <p class="kw-empty__text">
+            User Story yang disetujui Product Owner akan muncul di sini dan siap dieksekusi.
+            {% if not is_po %}Item muncul setelah Product Owner menyetujui User Story.{% endif %}
+        </p>
+        {% if is_po %}
+        <a class="kw-btn kw-btn--primary kw-btn--sm kw-empty__action" href="{% url 'stories:board' %}">
+            Buka User Story Board
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
 </div>
+
+<script>
+(function () {
+    var root = document.querySelector('[data-backlog-filter-root]');
+    if (!root) return;
+
+    var pills = Array.prototype.slice.call(root.querySelectorAll('[data-backlog-filter]'));
+    var cards = Array.prototype.slice.call(root.querySelectorAll('[data-backlog-card]'));
+    var rows = Array.prototype.slice.call(root.querySelectorAll('[data-backlog-row]'));
+    var cardEmpty = root.querySelector('[data-backlog-filter-empty]');
+    var tableEmpty = root.querySelector('[data-backlog-table-empty]');
+    if (!pills.length) return;
+
+    var counts = { '': cards.length, SIAP_DIEKSEKUSI: 0, SEDANG_DIKERJAKAN: 0, SELESAI: 0 };
+    cards.forEach(function (card) {
+        var st = card.dataset.status || '';
+        if (Object.prototype.hasOwnProperty.call(counts, st)) {
+            counts[st] += 1;
+        }
+    });
+
+    root.querySelectorAll('[data-backlog-count]').forEach(function (node) {
+        var key = node.dataset.backlogCount || '';
+        if (Object.prototype.hasOwnProperty.call(counts, key)) {
+            node.textContent = String(counts[key]);
+        }
+    });
+
+    function applyFilter(status) {
+        pills.forEach(function (pill) {
+            var active = (pill.dataset.backlogFilter || '') === status;
+            pill.classList.toggle('is-active', active);
+            pill.setAttribute('aria-selected', String(active));
+        });
+
+        var visibleCards = 0;
+        cards.forEach(function (card) {
+            var show = !status || card.dataset.status === status;
+            card.hidden = !show;
+            if (show) visibleCards += 1;
+        });
+
+        var visibleRows = 0;
+        rows.forEach(function (row) {
+            var show = !status || row.dataset.status === status;
+            row.hidden = !show;
+            if (show) visibleRows += 1;
+        });
+
+        if (cardEmpty) cardEmpty.hidden = visibleCards > 0;
+        if (tableEmpty) tableEmpty.hidden = visibleRows > 0;
+    }
+
+    pills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+            applyFilter(pill.dataset.backlogFilter || '');
+        });
+    });
+})();
+</script>
 {% endblock %}

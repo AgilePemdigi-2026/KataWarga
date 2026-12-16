@@ -5,20 +5,27 @@
 {% block content %}
 <div class="kw-stack" style="gap:20px">
 
-    <nav class="kw-inline kw-text-sm kw-muted" aria-label="Breadcrumb">
-        <a class="kw-btn kw-btn--ghost kw-btn--xs" href="{% url 'backlog:list' %}">
-            <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
-            Sprint Backlog
+    <div class="kw-between">
+        <nav class="kw-inline kw-text-sm kw-muted" aria-label="Breadcrumb">
+            <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'backlog:list' %}">
+                <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+                Sprint Backlog
+            </a>
+            <span aria-hidden="true">/</span>
+            <span class="kw-text kw-mono">Backlog #{{ item.pk }}</span>
+        </nav>
+        <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'stories:detail' story.pk %}">
+            Detail User Story
+            <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
         </a>
-        <span>/</span>
-        <span class="kw-text">Backlog #{{ item.pk }}</span>
-    </nav>
+    </div>
 
+    <!-- Hero Card: Editorial User Story + Score Strip + 3-Step Execution Timeline -->
     <section class="kw-card">
         <div class="kw-card__head" style="align-items:flex-start">
             <div style="min-width:0">
-                <div class="kw-inline" style="gap:8px;flex-wrap:wrap;margin-bottom:4px">
-                    <p class="kw-eyebrow" style="margin:0">Detail Backlog</p>
+                <div class="kw-inline" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                    <span class="kw-mono kw-muted" style="font-size:12px;font-weight:600">User Story #{{ story.pk }}</span>
                     {% include 'partials/_app_badge.html' with app=story.cluster.aplikasi_efektif %}
                     {% if story.sudah_disunting %}
                     <span class="kw-badge kw-badge--accent">
@@ -27,10 +34,12 @@
                     </span>
                     {% endif %}
                 </div>
-                <h1 class="kw-title" style="font-size:22px;margin-top:2px">User Story #{{ story.pk }}</h1>
-                <p class="kw-help" style="margin-top:4px">Cluster: {{ story.cluster.nama_topik }}</p>
+                <h1 class="kw-title" style="font-size:22px">{{ story.cluster.nama_topik }}</h1>
+                <p class="kw-subtitle" style="margin-top:4px">
+                    Item Sprint Backlog <span class="kw-mono kw-text">#{{ item.pk }}</span> · disetujui Product Owner untuk eksekusi tim developer.
+                </p>
             </div>
-            <div class="kw-inline">
+            <div class="kw-inline" style="justify-content:flex-end">
                 <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
                     Prioritas {{ story.get_kategori_prioritas_display }}
                 </span>
@@ -40,71 +49,126 @@
             </div>
         </div>
 
-        <div class="kw-card__body kw-stack">
-            <div class="kw-banner" style="display:block;background:var(--kw-surface-2)">
-                <p class="kw-label" style="margin-bottom:5px">Kalimat User Story</p>
-                <p class="kw-text" style="margin:0;font-size:16px;font-weight:600;line-height:1.6">{{ story.kalimat }}</p>
+        <div class="kw-card__body kw-stack" style="gap:20px">
+            <!-- Editorial Newsreader Pull-Quote -->
+            <div>
+                <p class="kw-label" style="margin-bottom:8px;color:var(--kw-muted);font-family:var(--kw-font-mono);font-size:12px;text-transform:uppercase;letter-spacing:0.06em">
+                    Kalimat User Story
+                </p>
+                <blockquote class="kw-story-quote">{{ story.kalimat }}</blockquote>
             </div>
 
-            <div class="kw-grid kw-grid--4" style="gap:10px">
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value kw-tabular">{{ story.skor_prioritas }}</p>
-                    <p class="kw-mini-stat__label">Skor Prioritas</p>
+            <!-- Inline 4-Cell Score Breakdown Strip -->
+            <div class="kw-metric-strip" aria-label="Rincian skor prioritas">
+                <div class="kw-metric-cell kw-metric-cell--accent">
+                    <div class="kw-metric-cell__head">
+                        <span class="kw-metric-cell__label">Skor Prioritas</span>
+                        <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+                    </div>
+                    <p class="kw-metric-cell__value">{{ story.skor_prioritas }}</p>
+                    <p class="kw-metric-cell__sub">Prioritas {{ story.get_kategori_prioritas_display }}</p>
                 </div>
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value kw-tabular">{{ metrik.n }}</p>
-                    <p class="kw-mini-stat__label">Ulasan Unik (n)</p>
+                <div class="kw-metric-cell">
+                    <div class="kw-metric-cell__head">
+                        <span class="kw-metric-cell__label">Ulasan Unik (n)</span>
+                        <span class="kw-metric-cell__dot" aria-hidden="true" style="background:var(--kw-muted-2)"></span>
+                    </div>
+                    <p class="kw-metric-cell__value">{{ metrik.n }}</p>
+                    <p class="kw-metric-cell__sub">Ulasan pendukung cluster</p>
                 </div>
-                <div class="kw-mini-stat" style="border-color:var(--kw-info-border)">
-                    <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-info-text)">{{ metrik.f }}</p>
-                    <p class="kw-mini-stat__label">Komponen Frekuensi</p>
+                <div class="kw-metric-cell kw-metric-cell--info">
+                    <div class="kw-metric-cell__head">
+                        <span class="kw-metric-cell__label">Komponen Frekuensi (F)</span>
+                        <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+                    </div>
+                    <p class="kw-metric-cell__value">{{ metrik.f }}</p>
+                    <p class="kw-metric-cell__sub">Bobot jumlah keluhan</p>
                 </div>
-                <div class="kw-mini-stat" style="border-color:var(--kw-warning-border)">
-                    <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-warning-text)">{{ metrik.s }}</p>
-                    <p class="kw-mini-stat__label">Rata-rata Sentimen</p>
+                <div class="kw-metric-cell kw-metric-cell--warning">
+                    <div class="kw-metric-cell__head">
+                        <span class="kw-metric-cell__label">Rata-rata Sentimen (S)</span>
+                        <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+                    </div>
+                    <p class="kw-metric-cell__value">{{ metrik.s }}</p>
+                    <p class="kw-metric-cell__sub">Intensitas keluhan ulasan</p>
                 </div>
             </div>
 
-            <div class="kw-grid kw-grid--3" style="gap:10px">
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value" style="font-size:12px">{{ item.tanggal_masuk_backlog|date:"d M Y, H:i" }}</p>
-                    <p class="kw-mini-stat__label">Masuk Backlog</p>
-                </div>
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value" style="font-size:12px">{{ item.tanggal_mulai_dikerjakan|date:"d M Y, H:i"|default:"Belum dimulai" }}</p>
-                    <p class="kw-mini-stat__label">Mulai Dikerjakan</p>
-                </div>
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value" style="font-size:12px;{% if item.tanggal_selesai %}color:var(--kw-success-text){% endif %}">{{ item.tanggal_selesai|date:"d M Y, H:i"|default:"Belum selesai" }}</p>
-                    <p class="kw-mini-stat__label">Selesai</p>
+            <!-- 3-Cell Horizontal Execution Timeline -->
+            <div>
+                <p class="kw-label" style="margin-bottom:8px">Linimasa Eksekusi</p>
+                <div class="kw-metric-strip kw-metric-strip--3">
+                    <div class="kw-metric-cell kw-metric-cell--accent">
+                        <div class="kw-metric-cell__head">
+                            <span class="kw-metric-cell__label">1. Masuk Backlog</span>
+                            <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+                        </div>
+                        <p class="kw-metric-cell__value kw-mono" style="font-size:15px;line-height:1.4">
+                            {{ item.tanggal_masuk_backlog|date:"d M Y, H:i" }}
+                        </p>
+                        <p class="kw-metric-cell__sub">Disetujui Product Owner</p>
+                    </div>
+                    <div class="kw-metric-cell{% if item.tanggal_mulai_dikerjakan %} kw-metric-cell--info{% endif %}">
+                        <div class="kw-metric-cell__head">
+                            <span class="kw-metric-cell__label">2. Mulai Dikerjakan</span>
+                            <span class="kw-metric-cell__dot" aria-hidden="true"{% if not item.tanggal_mulai_dikerjakan %} style="background:var(--kw-muted-2)"{% endif %}></span>
+                        </div>
+                        <p class="kw-metric-cell__value kw-mono" style="font-size:15px;line-height:1.4;{% if not item.tanggal_mulai_dikerjakan %}color:var(--kw-muted){% endif %}">
+                            {{ item.tanggal_mulai_dikerjakan|date:"d M Y, H:i"|default:"Belum dimulai" }}
+                        </p>
+                        <p class="kw-metric-cell__sub">
+                            {% if item.pengguna %}
+                            Dikerjakan oleh <strong class="kw-text">{{ item.pengguna.username }}</strong>
+                            {% else %}
+                            Menunggu Tim Developer
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="kw-metric-cell{% if item.tanggal_selesai %} kw-metric-cell--success{% endif %}">
+                        <div class="kw-metric-cell__head">
+                            <span class="kw-metric-cell__label">3. Selesai</span>
+                            <span class="kw-metric-cell__dot" aria-hidden="true"{% if not item.tanggal_selesai %} style="background:var(--kw-muted-2)"{% endif %}></span>
+                        </div>
+                        <p class="kw-metric-cell__value kw-mono" style="font-size:15px;line-height:1.4;{% if not item.tanggal_selesai %}color:var(--kw-muted){% endif %}">
+                            {{ item.tanggal_selesai|date:"d M Y, H:i"|default:"Belum selesai" }}
+                        </p>
+                        <p class="kw-metric-cell__sub">
+                            {% if item.tanggal_selesai %}
+                            Keluhan pengguna telah ditangani
+                            {% else %}
+                            Status akhir eksekusi
+                            {% endif %}
+                        </p>
+                    </div>
                 </div>
             </div>
-
-            {% if item.pengguna %}
-            <p class="kw-help" style="margin:0">
-                Dikerjakan oleh <strong class="kw-text">{{ item.pengguna.username }}</strong>
-            </p>
-            {% endif %}
 
             <div class="kw-divider" style="margin:0"></div>
 
+            <!-- Role Action / Read-Only Footer -->
             {% if can_execute %}
                 {% if item.status_eksekusi == 'SIAP_DIEKSEKUSI' %}
-                <form method="post" action="{% url 'backlog:mulai' item.pk %}">
-                    {% csrf_token %}
-                    <button class="kw-btn kw-btn--primary" type="submit">
-                        <svg aria-hidden="true"><use href="#icon-play"></use></svg>
-                        Mulai Kerjakan
-                    </button>
-                </form>
+                <div class="kw-between">
+                    <span class="kw-help" style="margin:0">Klik untuk menandai item ini sedang Anda kerjakan.</span>
+                    <form method="post" action="{% url 'backlog:mulai' item.pk %}">
+                        {% csrf_token %}
+                        <button class="kw-btn kw-btn--primary" type="submit">
+                            <svg aria-hidden="true"><use href="#icon-play"></use></svg>
+                            Mulai Kerjakan
+                        </button>
+                    </form>
+                </div>
                 {% elif item.status_eksekusi == 'SEDANG_DIKERJAKAN' %}
-                <form method="post" action="{% url 'backlog:selesai' item.pk %}">
-                    {% csrf_token %}
-                    <button class="kw-btn kw-btn--success" type="submit">
-                        <svg aria-hidden="true"><use href="#icon-check"></use></svg>
-                        Tandai Selesai
-                    </button>
-                </form>
+                <div class="kw-between">
+                    <span class="kw-help" style="margin:0">Tandai selesai apabila perbaikan keluhan pengguna telah tuntas.</span>
+                    <form method="post" action="{% url 'backlog:selesai' item.pk %}">
+                        {% csrf_token %}
+                        <button class="kw-btn kw-btn--success" type="submit">
+                            <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+                            Tandai Selesai
+                        </button>
+                    </form>
+                </div>
                 {% else %}
                 <div class="kw-banner kw-banner--success" style="justify-content:center">
                     <svg aria-hidden="true"><use href="#icon-check"></use></svg>
@@ -123,33 +187,36 @@
         </div>
     </section>
 
+    <!-- Scrollable Source Reviews -->
     <section class="kw-card">
         <div class="kw-card__head">
             <div>
                 <h2 class="kw-card__title">Ulasan Sumber Cluster</h2>
-                <p class="kw-card__desc">Komentar asli yang menjadi dasar User Story ini.</p>
+                <p class="kw-card__desc">{{ ulasan_sumber|length }} komentar asli yang menjadi dasar User Story ini.</p>
             </div>
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'stories:detail' story.pk %}">
-                Detail User Story
-                <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-            </a>
+            <span class="kw-chip">
+                <svg aria-hidden="true"><use href="#icon-database"></use></svg>
+                Data asli
+            </span>
         </div>
         <div class="kw-card__body">
             <div class="kw-review-list kw-scrollbar">
                 {% for u in ulasan_sumber %}
-                <div class="kw-review">
-                    <div class="kw-review__meta">
-                        <span class="kw-inline" style="gap:6px;flex-wrap:wrap">
+                <article class="kw-evidence-review">
+                    <div class="kw-evidence-review__head">
+                        <div class="kw-inline" style="gap:8px;flex-wrap:wrap;min-width:0">
                             {% include 'partials/_app_badge.html' with app=u.aplikasi %}
-                            <span>{{ u.username_reviewer|default:"Pengulas" }} &middot; {{ u.tanggal_ulasan }}</span>
-                        </span>
-                        <span class="kw-inline" style="gap:4px">
-                            <svg aria-hidden="true" style="width:9px;height:9px"><use href="#icon-star"></use></svg>
-                            {{ u.skor_bintang }}
+                            <span class="kw-help" style="margin:0">
+                                {{ u.username_reviewer|default:"Pengulas" }} · <span class="kw-mono">{{ u.tanggal_ulasan }}</span>
+                            </span>
+                        </div>
+                        <span class="kw-stars" aria-label="{{ u.skor_bintang }} dari 5 bintang">
+                            {% for i in "12345" %}{% if forloop.counter <= u.skor_bintang %}<svg aria-hidden="true"><use href="#icon-star"></use></svg>{% endif %}{% endfor %}
+                            <span class="kw-mono" style="margin-left:3px;font-size:12px">{{ u.skor_bintang }}★</span>
                         </span>
                     </div>
-                    <p class="kw-review__text">"{{ u.isi_ulasan }}"</p>
-                </div>
+                    <p class="kw-evidence-review__quote">“{{ u.isi_ulasan }}”</p>
+                </article>
                 {% empty %}
                 <div class="kw-empty kw-empty--plain">
                     <span class="kw-empty__icon">

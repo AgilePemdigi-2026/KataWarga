@@ -4,98 +4,213 @@
 
 {% block content %}
 <div class="kw-stack" style="gap:20px">
+
     <header class="kw-page-head" style="margin-bottom:0">
         <div>
             <p class="kw-eyebrow">Evaluasi AI</p>
             <h1 class="kw-title">Perbandingan Model Ekstraksi</h1>
             <p class="kw-subtitle">
-                Menjalankan Gemini dan LLM kampus pada ulasan acak yang sama, lalu menampilkan hasilnya berdampingan.
-                Hasil <strong>tidak disimpan</strong> dan tidak masuk cluster atau antrean validasi.
+                Jalankan Gemini dan LLM kampus pada sampel ulasan acak yang sama untuk membandingkan hasil secara berdampingan.
+                Hasil percobaan <strong>tidak disimpan</strong> dan tidak masuk ke cluster maupun antrean validasi.
             </p>
         </div>
         <div class="kw-actions">
-            <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:pipeline' %}">Kembali ke Pipeline</a>
+            <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:pipeline' %}">
+                <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+                Kembali ke Pipeline
+            </a>
         </div>
     </header>
 
-    <form method="post" class="kw-filter-bar">
-        {% csrf_token %}
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="aplikasi">Aplikasi</label>
-            <select class="kw-select" id="aplikasi" name="aplikasi">
-                <option value="">Semua aplikasi</option>
-                {% for a in aplikasi_list %}
-                <option value="{{ a.package_name }}" {% if pilih_app == a.package_name %}selected{% endif %}>{{ a.nama_aplikasi }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="jumlah">Jumlah ulasan (maks {{ maks }})</label>
-            <input class="kw-input" id="jumlah" type="number" name="jumlah" min="1" max="{{ maks }}" value="{{ pilih_n|default:5 }}">
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="seed">Seed acak</label>
-            <input class="kw-input" id="seed" type="number" name="seed" value="{{ pilih_seed|default_if_none:42 }}">
-        </div>
-        <div class="kw-filter-bar__field">
-            <span class="kw-label">Model</span>
-            {% for m in modelnya %}
-            <label style="margin-right:12px"><input type="checkbox" name="model" value="{{ m }}" {% if not pilih_model or m in pilih_model %}checked{% endif %}> {{ m }}</label>
-            {% endfor %}
-        </div>
-        <div class="kw-inline">
-            <button class="kw-btn kw-btn--primary kw-btn--sm" type="submit">Jalankan perbandingan</button>
-        </div>
-    </form>
-    <p class="kw-help" style="margin:0">
-        LLM kampus bisa butuh 10–30 detik untuk memuat model pada permintaan pertama. Jangan menutup halaman saat berjalan.
-        Untuk evaluasi resmi dengan data anotasi, pakai perintah <code class="kw-code">evaluasi_ekstraksi</code>.
-    </p>
+    <div class="kw-stack" style="gap:10px">
+        <form method="post" class="kw-airbnb-bar" data-airbnb-bar>
+            {% csrf_token %}
 
-    {% if hasil %}
-    <section class="kw-stack" style="gap:12px">
-        <h2 class="kw-card__title">Ringkasan ({{ hasil.n }} ulasan, seed {{ hasil.seed }})</h2>
-        <div style="overflow-x:auto">
-            <table class="kw-table">
-                <thead><tr><th>Model</th><th>Nama model</th><th>Waktu</th><th>Objek dihasilkan</th><th>Dengan WHY</th><th>Status</th></tr></thead>
-                <tbody>
-                {% for r in hasil.ringkas %}
-                <tr>
-                    <td>{{ r.nama }}</td><td>{{ r.model|default:"-" }}</td><td>{{ r.detik }} dtk</td>
-                    <td>{{ r.jumlah|default_if_none:"-" }}</td><td>{{ r.why|default_if_none:"-" }}</td>
-                    <td>{% if r.galat %}<span class="kw-badge kw-badge--danger">{{ r.galat }}</span>{% else %}<span class="kw-badge kw-badge--success">OK</span>{% endif %}</td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        </div>
+            <div class="kw-airbnb-bar__seg" style="flex:1.25 1 160px">
+                <label class="kw-airbnb-bar__label" for="aplikasi">Aplikasi</label>
+                <div class="kw-airbnb-bar__control">
+                    <select class="kw-airbnb-bar__select" id="aplikasi" name="aplikasi">
+                        <option value="">Semua aplikasi</option>
+                        {% for a in aplikasi_list %}
+                        <option value="{{ a.package_name }}" {% if pilih_app == a.package_name %}selected{% endif %}>{{ a.nama_aplikasi }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
 
-        {% for b in hasil.baris %}
-        <article class="kw-card">
-            <div class="kw-card__body kw-stack" style="gap:10px">
-                <p class="kw-help" style="margin:0">{{ b.ulasan.aplikasi.nama_aplikasi }} · bintang {{ b.ulasan.skor_bintang }}</p>
-                <p style="margin:0">“{{ b.ulasan.isi_ulasan }}”</p>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-                    {% for m in b.per_model %}
-                    <div class="kw-callout" style="padding:12px;border:1px solid var(--kw-border);border-radius:12px">
-                        <strong>{{ m.nama }}</strong>
-                        {% if m.galat %}<p class="kw-help">{{ m.galat }}</p>
-                        {% elif m.item.galat %}<p class="kw-help">{{ m.item.galat }}</p>
-                        {% elif not m.item.objek %}<p class="kw-help">Tidak ada kebutuhan terdeteksi.</p>
-                        {% else %}{% for o in m.item.objek %}
-                        <div style="margin-top:8px">
-                            <div><span class="kw-help">WHO</span> {{ o.who|default:"—" }}</div>
-                            <div><span class="kw-help">WHAT</span> {{ o.what }}</div>
-                            <div><span class="kw-help">WHY</span> {{ o.why|default:"—" }}</div>
-                            {% if o.evidence %}<div class="kw-help">“{{ o.evidence }}”</div>{% endif %}
-                        </div>
-                        {% endfor %}{% endif %}
-                    </div>
+            <div class="kw-airbnb-bar__seg" style="flex:0.75 1 125px">
+                <label class="kw-airbnb-bar__label" for="jumlah">Jumlah (maks {{ maks }})</label>
+                <div class="kw-airbnb-bar__control">
+                    <input
+                        class="kw-airbnb-bar__input kw-mono"
+                        id="jumlah"
+                        type="number"
+                        name="jumlah"
+                        min="1"
+                        max="{{ maks }}"
+                        value="{{ pilih_n|default:5 }}"
+                    >
+                </div>
+            </div>
+
+            <div class="kw-airbnb-bar__seg" style="flex:0.65 1 100px">
+                <label class="kw-airbnb-bar__label" for="seed">Seed acak</label>
+                <div class="kw-airbnb-bar__control">
+                    <input
+                        class="kw-airbnb-bar__input kw-mono"
+                        id="seed"
+                        type="number"
+                        name="seed"
+                        value="{{ pilih_seed|default_if_none:42 }}"
+                    >
+                </div>
+            </div>
+
+            <div class="kw-airbnb-bar__seg" style="flex:1.15 1 175px">
+                <span class="kw-airbnb-bar__label">Model dibandingkan</span>
+                <div class="kw-inline" style="gap:12px;padding:2px 0">
+                    {% for m in modelnya %}
+                    <label class="kw-inline" style="gap:6px;cursor:pointer;font-size:13px;font-weight:500">
+                        <input
+                            class="kw-check"
+                            type="checkbox"
+                            name="model"
+                            value="{{ m }}"
+                            {% if not pilih_model or m in pilih_model %}checked{% endif %}
+                        >
+                        <span>{{ m }}</span>
+                    </label>
                     {% endfor %}
                 </div>
             </div>
-        </article>
-        {% endfor %}
+
+            <div class="kw-airbnb-bar__actions">
+                <button class="kw-airbnb-bar__submit kw-nowrap" type="submit" style="white-space:nowrap">
+                    <svg aria-hidden="true"><use href="#icon-play"></use></svg>
+                    <span>Jalankan perbandingan</span>
+                </button>
+            </div>
+        </form>
+
+        <p class="kw-help" style="margin:0">
+            Model LLM kampus mungkin membutuhkan 10–30 detik untuk memuat pada permintaan pertama. Jangan tutup halaman selama perbandingan berlangsung.
+        </p>
+    </div>
+
+    {% if hasil %}
+    <section class="kw-stack" style="gap:16px">
+        <div class="kw-between">
+            <div>
+                <h2 class="kw-section-title">Ringkasan Hasil Perbandingan</h2>
+                <p class="kw-section-desc kw-mono">{{ hasil.n }} ulasan sampel &middot; seed {{ hasil.seed }}</p>
+            </div>
+        </div>
+
+        <div class="kw-card" style="overflow:hidden">
+            <div class="kw-table-wrap">
+                <table class="kw-table">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th>Nama model</th>
+                            <th>Waktu</th>
+                            <th>Objek dihasilkan</th>
+                            <th>Dengan WHY</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in hasil.ringkas %}
+                        <tr>
+                            <td class="kw-font-semibold kw-text">{{ r.nama }}</td>
+                            <td class="kw-mono kw-text-xs">{{ r.model|default:"-" }}</td>
+                            <td class="kw-mono">{{ r.detik }} dtk</td>
+                            <td>{{ r.jumlah|default_if_none:"-" }}</td><td>{{ r.why|default_if_none:"-" }}</td>
+                            <td>
+                                {% if r.galat %}
+                                <span class="kw-status-dot-label kw-status-dot-label--danger">{{ r.galat }}</span>
+                                {% else %}
+                                <span class="kw-status-dot-label kw-status-dot-label--success">OK</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="kw-stack" style="gap:14px">
+            <h3 class="kw-section-title">Detail Perbandingan per Ulasan</h3>
+
+            {% for b in hasil.baris %}
+            <article class="kw-card">
+                <div class="kw-card__head" style="align-items:center">
+                    <div class="kw-inline" style="gap:8px;flex-wrap:wrap">
+                        {% include 'partials/_app_badge.html' with app=b.ulasan.aplikasi %}
+                        <span class="kw-inline kw-mono kw-text-xs kw-muted" style="gap:4px">
+                            <svg aria-hidden="true" style="width:12px;height:12px;color:var(--kw-warning)"><use href="#icon-star"></use></svg>
+                            {{ b.ulasan.skor_bintang }}/5
+                        </span>
+                    </div>
+                    <span class="kw-mono kw-text-xs kw-muted">Sampel #{{ forloop.counter }}</span>
+                </div>
+
+                <div class="kw-card__body kw-stack" style="gap:14px">
+                    <blockquote class="kw-review-card__quote">
+                        “{{ b.ulasan.isi_ulasan }}”
+                    </blockquote>
+
+                    <div class="kw-grid kw-grid--2" style="gap:12px">
+                        {% for m in b.per_model %}
+                        <div class="kw-extraction" style="display:flex;flex-direction:column;gap:10px">
+                            <div class="kw-extraction__head">
+                                <p class="kw-extraction__title">{{ m.nama }}</p>
+                                {% if m.galat or m.item.galat %}
+                                <span class="kw-status-dot-label kw-status-dot-label--danger kw-text-xs">Galat</span>
+                                {% elif not m.item.objek %}
+                                <span class="kw-status-dot-label kw-status-dot-label--neutral kw-text-xs">Kosong</span>
+                                {% else %}
+                                <span class="kw-status-dot-label kw-status-dot-label--success kw-text-xs kw-mono">{{ m.item.objek|length }} objek</span>
+                                {% endif %}
+                            </div>
+
+                            {% if m.galat %}
+                            <p class="kw-help" style="margin:0;color:var(--kw-danger-text)">{{ m.galat }}</p>
+                            {% elif m.item.galat %}
+                            <p class="kw-help" style="margin:0;color:var(--kw-danger-text)">{{ m.item.galat }}</p>
+                            {% elif not m.item.objek %}
+                            <p class="kw-help" style="margin:0">Tidak ada kebutuhan terdeteksi.</p>
+                            {% else %}
+                            <div class="kw-stack" style="gap:10px">
+                                {% for o in m.item.objek %}
+                                <div class="kw-www-grid" style="grid-template-columns:minmax(0,1fr);gap:8px">
+                                    <div class="kw-www-item kw-www-item--who" style="background:var(--kw-surface)">
+                                        <span class="kw-www-item__label">WHO</span>
+                                        <p class="kw-www-item__text">{{ o.who|default:"—" }}</p>
+                                    </div>
+                                    <div class="kw-www-item kw-www-item--what" style="background:var(--kw-surface)">
+                                        <span class="kw-www-item__label">WHAT</span>
+                                        <p class="kw-www-item__text kw-font-semibold">{{ o.what }}</p>
+                                    </div>
+                                    <div class="kw-www-item kw-www-item--why" style="background:var(--kw-surface)">
+                                        <span class="kw-www-item__label">WHY</span>
+                                        <p class="kw-www-item__text">{{ o.why|default:"—" }}</p>
+                                    </div>
+                                </div>
+                                {% if o.evidence %}
+                                <p class="kw-help" style="margin:0;font-style:italic">Bukti: “{{ o.evidence }}”</p>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
     </section>
     {% endif %}
 </div>

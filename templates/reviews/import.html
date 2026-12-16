@@ -12,7 +12,7 @@
             <p class="kw-subtitle">
                 Unggah ulasan yang sudah dikumpulkan di luar Play Store. Setiap baris
                 melewati aturan filter yang sama dengan pipeline scraping, lalu siap
-                diproses oleh tombol <strong>Jalankan Ekstraksi</strong>.
+                diproses melalui <strong>Jalankan Ekstraksi</strong>.
             </p>
         </div>
         <div class="kw-actions">
@@ -40,7 +40,7 @@
                 <div class="kw-card__head">
                     <div>
                         <h2 class="kw-card__title">Unggah file CSV</h2>
-                        <p class="kw-card__desc">UTF-8, pemisah koma atau titik koma, maksimal 5 MB / 2.000 baris.</p>
+                        <p class="kw-card__desc">Format UTF-8, pemisah koma atau titik koma, maksimal 5 MB / 2.000 baris.</p>
                     </div>
                     <span class="kw-badge kw-badge--accent">Requirements Engineer</span>
                 </div>
@@ -53,25 +53,38 @@
                     >
                         {% csrf_token %}
                         <div class="kw-file-drop" data-file-drop>
-                            <span class="kw-file-drop__icon" aria-hidden="true">
-                                <svg><use href="#icon-upload"></use></svg>
-                            </span>
-                            <label class="kw-label" for="csv-file" style="margin-top:12px;margin-bottom:3px;cursor:pointer">
-                                Pilih file CSV atau tarik ke sini
-                            </label>
-                            <p class="kw-help" style="margin:0">Hanya file .csv; data tidak dikirim sebelum tombol Impor ditekan.</p>
                             <input
-                                class="kw-input"
+                                class="kw-file-drop__input"
                                 id="csv-file"
                                 name="file"
                                 type="file"
                                 accept=".csv,text/csv"
                                 required
-                                style="max-width:430px;margin-top:12px;background:var(--kw-surface)"
                             >
-                            <p class="kw-file-name" data-file-name>Belum ada file dipilih</p>
-                            <p class="kw-file-meta" data-file-meta>CSV maksimal 5 MB dan 2.000 baris.</p>
-                            <p class="kw-help" data-file-error hidden style="color:var(--kw-danger-text)"></p>
+                            <span class="kw-file-drop__icon" aria-hidden="true">
+                                <svg><use href="#icon-upload"></use></svg>
+                            </span>
+                            <p class="kw-file-drop__title">Tarik file CSV ke sini atau pilih dari perangkat</p>
+                            <p class="kw-file-drop__hint">Hanya file .csv; data tidak dikirim sebelum tombol Impor ulasan ditekan.</p>
+
+                            <div class="kw-file-drop__actions">
+                                <label class="kw-btn kw-btn--secondary kw-btn--sm" for="csv-file" style="cursor:pointer">
+                                    <svg aria-hidden="true"><use href="#icon-upload"></use></svg>
+                                    Pilih file CSV
+                                </label>
+                                <button class="kw-btn kw-btn--ghost kw-btn--sm" type="button" data-file-clear hidden>
+                                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                                    Hapus file
+                                </button>
+                            </div>
+
+                            <div class="kw-file-drop__selected" style="flex-wrap:wrap;justify-content:center;max-width:100%">
+                                <span class="kw-font-semibold kw-truncate" style="max-width:280px" data-file-name>Belum ada file dipilih</span>
+                                <span class="kw-muted-2" aria-hidden="true">&middot;</span>
+                                <span class="kw-file-meta" style="margin:0" data-file-meta>CSV maksimal 5 MB dan 2.000 baris.</span>
+                            </div>
+
+                            <p class="kw-help" data-file-error hidden style="color:var(--kw-danger-text);margin-top:10px"></p>
                         </div>
 
                         <div class="kw-actions kw-mt-4" style="justify-content:flex-end">
@@ -90,9 +103,9 @@
                 <div class="kw-card__head">
                     <div>
                         <h2 class="kw-card__title">Hasil impor</h2>
-                        <p class="kw-card__desc">{{ result.filename }}</p>
+                        <p class="kw-card__desc kw-mono">{{ result.filename }}</p>
                     </div>
-                    <span class="kw-badge {% if result.ok %}kw-badge--success{% else %}kw-badge--danger{% endif %}">
+                    <span class="kw-status-dot-label {% if result.ok %}kw-status-dot-label--success{% else %}kw-status-dot-label--danger{% endif %}">
                         {% if result.ok %}Berhasil{% else %}Dibatalkan{% endif %}
                     </span>
                 </div>
@@ -150,27 +163,77 @@
         <aside class="kw-stack">
             <section class="kw-card">
                 <div class="kw-card__head">
-                    <h2 class="kw-card__title">Kolom yang dibutuhkan</h2>
-                </div>
-                <div class="kw-card__body">
-                    <div class="kw-table-wrap">
-                        <table class="kw-table" style="min-width:0">
-                            <thead>
-                                <tr><th>Kolom</th><th>Wajib</th><th>Contoh</th></tr>
-                            </thead>
-                            <tbody>
-                                <tr><td><code class="kw-code">package_name</code></td><td>Ya</td><td>com.example.app</td></tr>
-                                <tr><td><code class="kw-code">nama_aplikasi</code></td><td>Ya</td><td>Aplikasi Saya</td></tr>
-                                <tr><td><code class="kw-code">isi_ulasan</code></td><td>Ya</td><td>Teks ulasan lengkap</td></tr>
-                                <tr><td><code class="kw-code">tanggal_ulasan</code></td><td>Ya</td><td>2026-11-17</td></tr>
-                                <tr><td><code class="kw-code">skor_bintang</code></td><td>Ya</td><td>1–5</td></tr>
-                                <tr><td><code class="kw-code">username_reviewer</code></td><td>Tidak</td><td>pengguna_1</td></tr>
-                                <tr><td><code class="kw-code">review_id</code></td><td>Tidak</td><td>review-001</td></tr>
-                                <tr><td><code class="kw-code">kategori</code></td><td>Tidak</td><td>Utilitas</td></tr>
-                            </tbody>
-                        </table>
+                    <div>
+                        <h2 class="kw-card__title">Kolom yang dibutuhkan</h2>
+                        <p class="kw-card__desc">Gunakan header persis seperti daftar berikut.</p>
                     </div>
-                    <p class="kw-help">
+                </div>
+                <div class="kw-card__body kw-stack" style="gap:0">
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">package_name</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--accent kw-text-xs">Wajib</span>
+                        </div>
+                        <span class="kw-help kw-mono" style="margin:0">Contoh: com.example.app</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">nama_aplikasi</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--accent kw-text-xs">Wajib</span>
+                        </div>
+                        <span class="kw-help kw-mono" style="margin:0">Contoh: Aplikasi Saya</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">isi_ulasan</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--accent kw-text-xs">Wajib</span>
+                        </div>
+                        <span class="kw-help" style="margin:0">Contoh: Teks ulasan lengkap pengguna</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">tanggal_ulasan</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--accent kw-text-xs">Wajib</span>
+                        </div>
+                        <span class="kw-help kw-mono" style="margin:0">Contoh: 2026-11-17</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">skor_bintang</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--accent kw-text-xs">Wajib</span>
+                        </div>
+                        <span class="kw-help kw-mono" style="margin:0">Contoh: 1–5</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">username_reviewer</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--neutral kw-text-xs">Opsional</span>
+                        </div>
+                        <span class="kw-help kw-mono" style="margin:0">Contoh: pengguna_1</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--kw-border-soft)">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">review_id</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--neutral kw-text-xs">Opsional</span>
+                        </div>
+                        <span class="kw-help kw-mono" style="margin:0">Contoh: review-001</span>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:4px;padding:10px 0">
+                        <div class="kw-between" style="gap:8px">
+                            <code class="kw-code">kategori</code>
+                            <span class="kw-status-dot-label kw-status-dot-label--neutral kw-text-xs">Opsional</span>
+                        </div>
+                        <span class="kw-help" style="margin:0">Contoh: Utilitas</span>
+                    </div>
+
+                    <p class="kw-help kw-mt-2" style="padding-top:10px;border-top:1px solid var(--kw-border-soft)">
                         Kolom <code class="kw-code">review_id</code> mencegah duplikat dari Play Store.
                         Tanpa kolom ini, setiap baris dianggap ulasan baru.
                     </p>
@@ -181,18 +244,18 @@
                 <div class="kw-card__head">
                     <h2 class="kw-card__title">Cara kerja impor</h2>
                 </div>
-                <div class="kw-card__body kw-stack" style="gap:9px">
-                    <div class="kw-inline" style="align-items:flex-start">
-                        <span class="kw-badge kw-badge--neutral">1</span>
+                <div class="kw-card__body kw-stack" style="gap:10px">
+                    <div class="kw-inline" style="align-items:flex-start;flex-wrap:nowrap">
+                        <span class="kw-badge kw-badge--neutral kw-mono">1</span>
                         <p class="kw-help" style="margin:0">Seluruh baris divalidasi lebih dulu; jika ada error, tidak ada data yang disimpan.</p>
                     </div>
-                    <div class="kw-inline" style="align-items:flex-start">
-                        <span class="kw-badge kw-badge--neutral">2</span>
-                        <p class="kw-help" style="margin:0">Filter <em>min_kata</em> dan pola generik menentukan status <strong>LOLOS</strong> atau <strong>DIBUANG</strong>.</p>
+                    <div class="kw-inline" style="align-items:flex-start;flex-wrap:nowrap">
+                        <span class="kw-badge kw-badge--neutral kw-mono">2</span>
+                        <p class="kw-help" style="margin:0">Filter panjang kata minimal dan pola generik menentukan status <strong>LOLOS</strong> atau <strong>DIBUANG</strong>.</p>
                     </div>
-                    <div class="kw-inline" style="align-items:flex-start">
-                        <span class="kw-badge kw-badge--neutral">3</span>
-                        <p class="kw-help" style="margin:0">Setelah impor, jalankan ekstraksi + clustering dari Extraction Pipeline.</p>
+                    <div class="kw-inline" style="align-items:flex-start;flex-wrap:nowrap">
+                        <span class="kw-badge kw-badge--neutral kw-mono">3</span>
+                        <p class="kw-help" style="margin:0">Setelah impor selesai, jalankan ekstraksi + clustering dari halaman Extraction Pipeline.</p>
                     </div>
                     <div class="kw-banner kw-banner--warning kw-mt-2">
                         <svg aria-hidden="true"><use href="#icon-alert"></use></svg>

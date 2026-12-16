@@ -1,119 +1,329 @@
-
 {% extends 'base.html' %}
 {% load static %}
 
 {% block title %}Dashboard — KataWarga{% endblock %}
 
-{% block content %}
-<div class="kw-stack" style="gap:20px">
+{% block extra_head %}
+<style>
+    .kw-dash-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
 
+    .kw-dash-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .kw-dash-meta .kw-chip {
+        font-size: 12px;
+        color: var(--kw-muted);
+    }
+
+    .kw-dash-meta .kw-tabular {
+        color: var(--kw-text-2);
+    }
+
+    /* Clean architectural hairlines for Notion metric strip at every breakpoint */
+    @media (max-width: 639px) {
+        .kw-metric-strip .kw-metric-cell:last-child {
+            border-bottom: 0;
+        }
+    }
+
+    @media (min-width: 640px) and (max-width: 1099px) {
+        .kw-metric-strip .kw-metric-cell:nth-child(2n) {
+            border-right: 0;
+        }
+
+        .kw-metric-strip .kw-metric-cell:nth-last-child(-n+2) {
+            border-bottom: 0;
+        }
+    }
+
+    /* Interactive vs. static cluster rows in Biggest Topic Cluster */
+    .kw-cluster-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .kw-cluster-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 46px;
+        border: 1px solid transparent;
+        border-radius: var(--kw-radius-sm);
+        padding: 9px 10px;
+        margin-inline: -10px;
+    }
+
+    .kw-cluster-row__main {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        gap: 7px;
+    }
+
+    .kw-cluster-row__title {
+        color: var(--kw-text);
+        font-weight: 600;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        transition: color var(--kw-dur-fast) var(--kw-ease);
+    }
+
+    .kw-cluster-row__chevron {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 auto;
+        color: var(--kw-muted-2);
+        transition:
+            transform var(--kw-dur-fast) var(--kw-ease),
+            color var(--kw-dur-fast) var(--kw-ease);
+    }
+
+    .kw-cluster-row--link {
+        cursor: pointer;
+        transition:
+            background var(--kw-dur-fast) var(--kw-ease),
+            border-color var(--kw-dur-fast) var(--kw-ease);
+    }
+
+    .kw-cluster-row--link:hover,
+    .kw-cluster-row--link:focus-visible {
+        background: var(--kw-surface-hover);
+        border-color: var(--kw-border-soft);
+    }
+
+    .kw-cluster-row--link:hover .kw-cluster-row__title,
+    .kw-cluster-row--link:focus-visible .kw-cluster-row__title {
+        color: var(--kw-accent-text);
+    }
+
+    .kw-cluster-row--link:hover .kw-cluster-row__chevron,
+    .kw-cluster-row--link:focus-visible .kw-cluster-row__chevron {
+        color: var(--kw-text-2);
+        transform: translateX(2px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .kw-cluster-row--link,
+        .kw-cluster-row__title,
+        .kw-cluster-row__chevron {
+            transition: none !important;
+        }
+
+        .kw-cluster-row--link:hover .kw-cluster-row__chevron,
+        .kw-cluster-row--link:focus-visible .kw-cluster-row__chevron {
+            transform: none !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="kw-stack" style="gap:18px">
+
+    <!-- PENTAGRAM WORKSPACE HEADER -->
     <header class="kw-page-head" style="margin-bottom:0">
-        <div>
-            <p class="kw-eyebrow">Dashboard Overview</p>
-            <h1 class="kw-title">
-                Selamat datang, {{ request.user.username }}
-            </h1>
+        <div class="kw-dash-heading">
+            <h1 class="kw-title">Overview</h1>
+            <span class="kw-badge kw-badge--accent">{{ effective_role_label }}</span>
         </div>
 
-        <div class="kw-actions">
+        <div class="kw-dash-meta" aria-label="Pembaruan data terakhir">
             <span class="kw-chip" title="Waktu data ulasan terakhir diperbarui">
                 <svg aria-hidden="true">
                     <use href="#icon-clock"></use>
                 </svg>
-                Ulasan: {{ metrics.ulasan_terakhir|date:"d M Y H:i"|default:"belum ada" }}
+                <span>Ulasan</span>
+                <span class="kw-tabular">{{ metrics.ulasan_terakhir|date:"d M Y H:i"|default:"belum ada" }}</span>
             </span>
 
             <span class="kw-chip" title="Waktu ekstraksi terakhir dijalankan">
                 <svg aria-hidden="true">
                     <use href="#icon-sparkles"></use>
                 </svg>
-                Ekstraksi: {{ metrics.ekstraksi_terakhir|date:"d M Y H:i"|default:"belum ada" }}
+                <span>Ekstraksi</span>
+                <span class="kw-tabular">{{ metrics.ekstraksi_terakhir|date:"d M Y H:i"|default:"belum ada" }}</span>
             </span>
         </div>
     </header>
 
-    <!-- KPI CARDS -->
-    <section class="kw-kpi-grid" aria-label="Metrik utama">
+    <!-- NOTION INLINE 4-CELL METRIC STRIP WITH BESPOKE SVG ICONS -->
+    <section class="kw-metric-strip" aria-label="Metrik utama">
 
-        <article class="kw-kpi kw-kpi--info">
-            <div class="kw-kpi__top">
-                <span class="kw-kpi__label">Total Scraped Reviews</span>
-                <span class="kw-kpi__icon" aria-hidden="true">
-                    <svg><use href="#icon-database"></use></svg>
+        <article class="kw-metric-cell kw-metric-cell--info">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Total Scraped Reviews</span>
+                <span class="kw-metric-cell__icon" aria-hidden="true">
+                    <svg><use href="#icon-kpi-reviews"></use></svg>
                 </span>
             </div>
-
-            <p class="kw-kpi__value kw-tabular">
-                {{ metrics.total_ulasan }}
-            </p>
-
-            <p class="kw-kpi__hint">
-                {{ metrics.ulasan_lolos }} lolos filter
+            <p class="kw-metric-cell__value">{{ metrics.total_ulasan }}</p>
+            <p class="kw-metric-cell__sub">
+                <span class="kw-tabular">{{ metrics.ulasan_lolos }}</span> lolos
                 &middot;
-                {{ metrics.ulasan_dibuang }} dibuang
+                <span class="kw-tabular">{{ metrics.ulasan_dibuang }}</span> dibuang
             </p>
         </article>
 
-        <article class="kw-kpi kw-kpi--warning">
-            <div class="kw-kpi__top">
-                <span class="kw-kpi__label">Filtered Noise Rate</span>
-                <span class="kw-kpi__icon" aria-hidden="true">
-                    <svg><use href="#icon-filter"></use></svg>
+        <article class="kw-metric-cell kw-metric-cell--warning">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Filtered Noise Rate</span>
+                <span class="kw-metric-cell__icon" aria-hidden="true">
+                    <svg><use href="#icon-kpi-noise"></use></svg>
                 </span>
             </div>
-
-            <p class="kw-kpi__value kw-tabular">
-                {{ metrics.filtered_noise_rate }}%
-            </p>
-
-            <p class="kw-kpi__hint">
-                Ulasan pendek/generik yang disaring dari total data.
-            </p>
+            <p class="kw-metric-cell__value">{{ metrics.filtered_noise_rate }}%</p>
+            <p class="kw-metric-cell__sub">Ulasan generik disaring</p>
         </article>
 
-        <article class="kw-kpi kw-kpi--success">
-            <div class="kw-kpi__top">
-                <span class="kw-kpi__label">Extracted User Stories</span>
-                <span class="kw-kpi__icon" aria-hidden="true">
-                    <svg><use href="#icon-stories"></use></svg>
+        <article class="kw-metric-cell kw-metric-cell--success">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Extracted User Stories</span>
+                <span class="kw-metric-cell__icon" aria-hidden="true">
+                    <svg><use href="#icon-kpi-stories"></use></svg>
                 </span>
             </div>
-
-            <p class="kw-kpi__value kw-tabular">
-                {{ metrics.total_user_story }}
-            </p>
-
-            <p class="kw-kpi__hint">
-                {{ metrics.story_menunggu }} menunggu
+            <p class="kw-metric-cell__value">{{ metrics.total_user_story }}</p>
+            <p class="kw-metric-cell__sub">
+                <span class="kw-tabular">{{ metrics.story_menunggu }}</span> menunggu
                 &middot;
-                {{ metrics.story_disetujui }} disetujui
+                <span class="kw-tabular">{{ metrics.story_disetujui }}</span> disetujui
             </p>
         </article>
 
-        <article class="kw-kpi">
-            <div class="kw-kpi__top">
-                <span class="kw-kpi__label">Model Confidence Score</span>
-                <span class="kw-kpi__icon" aria-hidden="true">
-                    <svg><use href="#icon-chart"></use></svg>
+        <article class="kw-metric-cell kw-metric-cell--accent">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Model Confidence Score</span>
+                <span class="kw-metric-cell__icon" aria-hidden="true">
+                    <svg><use href="#icon-kpi-confidence"></use></svg>
                 </span>
             </div>
-
-            <p class="kw-kpi__value kw-tabular">
-                {{ metrics.model_confidence_score }}%
-            </p>
-
-            <p class="kw-kpi__hint">
-                Rata-rata keyakinan
-                {{ metrics.total_ekstraksi }} hasil ekstraksi.
+            <p class="kw-metric-cell__value">{{ metrics.model_confidence_score }}%</p>
+            <p class="kw-metric-cell__sub">
+                Rata-rata <span class="kw-tabular">{{ metrics.total_ekstraksi }}</span> ekstraksi
             </p>
         </article>
 
     </section>
 
-    <!-- DASHBOARD CONTENT -->
+    <!-- NOTION ROLE-AWARE ACTION CALLOUT -->
+    {% if is_analyst %}
+    <section class="kw-action-callout" aria-label="Tindakan prioritas peran">
+        <div class="kw-action-callout__lead">
+            <span class="kw-action-callout__icon" aria-hidden="true">
+                <svg><use href="#icon-validasi"></use></svg>
+            </span>
+            <div class="kw-action-callout__body">
+                <h2 class="kw-action-callout__title">
+                    <span class="kw-tabular">{{ metrics.cluster_menunggu_validasi }}</span> cluster menunggu validasi
+                </h2>
+                <p class="kw-action-callout__desc">
+                    Tinjau kualitas topik dan hasil ekstraksi sebelum diteruskan ke penyusunan User Story.
+                    <span class="kw-tabular">{{ metrics.cluster_tervalidasi }}</span> cluster sudah tervalidasi.
+                </p>
+            </div>
+        </div>
+        <div class="kw-action-callout__actions">
+            <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:validasi_list' %}">
+                Mulai Validasi
+                <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </a>
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'extraction:cluster_list' %}">
+                Lihat Semua Cluster
+            </a>
+        </div>
+    </section>
+    {% elif is_po %}
+    <section class="kw-action-callout" aria-label="Tindakan prioritas peran">
+        <div class="kw-action-callout__lead">
+            <span class="kw-action-callout__icon" aria-hidden="true">
+                <svg><use href="#icon-stories"></use></svg>
+            </span>
+            <div class="kw-action-callout__body">
+                <h2 class="kw-action-callout__title">
+                    <span class="kw-tabular">{{ metrics.story_menunggu }}</span> user story menunggu keputusan
+                </h2>
+                <p class="kw-action-callout__desc">
+                    <span class="kw-tabular">{{ metrics.story_disetujui }}</span> sudah disetujui ke Sprint Backlog.
+                </p>
+            </div>
+        </div>
+        <div class="kw-action-callout__actions">
+            <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'stories:board' %}">
+                Tinjau User Story
+                <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </a>
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'backlog:list' %}">
+                Pantau Sprint Backlog
+            </a>
+        </div>
+    </section>
+    {% elif is_re %}
+    <section class="kw-action-callout" aria-label="Tindakan prioritas peran">
+        <div class="kw-action-callout__lead">
+            <span class="kw-action-callout__icon" aria-hidden="true">
+                <svg><use href="#icon-pipeline"></use></svg>
+            </span>
+            <div class="kw-action-callout__body">
+                <h2 class="kw-action-callout__title">
+                    <span class="kw-tabular">{{ metrics.cluster_tervalidasi }}</span> cluster tervalidasi
+                </h2>
+                <p class="kw-action-callout__desc">
+                    <span class="kw-tabular">{{ metrics.ulasan_lolos }}</span> ulasan lolos filter siap diolah menjadi kebutuhan terstruktur.
+                </p>
+            </div>
+        </div>
+        <div class="kw-action-callout__actions">
+            <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'extraction:pipeline' %}">
+                Buka Extraction Pipeline
+                <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </a>
+            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'stories:susun' %}">
+                Susun User Story
+            </a>
+        </div>
+    </section>
+    {% elif is_developer %}
+    <section class="kw-action-callout" aria-label="Tindakan prioritas peran">
+        <div class="kw-action-callout__lead">
+            <span class="kw-action-callout__icon" aria-hidden="true">
+                <svg><use href="#icon-backlog"></use></svg>
+            </span>
+            <div class="kw-action-callout__body">
+                <h2 class="kw-action-callout__title">Progres Sprint Backlog</h2>
+                <p class="kw-action-callout__desc">
+                    <span class="kw-tabular">{{ metrics.backlog_siap }}</span> item siap dikerjakan
+                    &middot;
+                    <span class="kw-tabular">{{ metrics.backlog_dikerjakan }}</span> sedang dikerjakan
+                    &middot;
+                    <span class="kw-tabular">{{ metrics.backlog_selesai }}</span> selesai
+                </p>
+            </div>
+        </div>
+        <div class="kw-action-callout__actions">
+            <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'backlog:list' %}">
+                Buka Sprint Backlog
+                <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </a>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- DASHBOARD CONTENT (SYMMETRICAL TWO-COLUMN ARCHITECTURE) -->
     <div class="kw-split kw-split--dashboard">
 
-        <div class="kw-stack">
+        <div class="kw-stack kw-dash-col">
 
             <!-- REVIEW SENTIMENT CHART -->
             <section class="kw-card kw-card--chart">
@@ -130,12 +340,11 @@
                     </div>
 
                     {% if metrics.tren.has_data %}
-                    <span class="kw-badge kw-badge--success">
-                        <span class="kw-status-dot"></span>
+                    <span class="kw-status-dot-label kw-status-dot-label--success">
                         Data tersedia
                     </span>
                     {% else %}
-                    <span class="kw-badge kw-badge--neutral">
+                    <span class="kw-status-dot-label kw-status-dot-label--neutral">
                         Belum ada data
                     </span>
                     {% endif %}
@@ -225,57 +434,83 @@
                         </p>
                     </div>
 
-                    <span class="kw-badge kw-badge--neutral">
+                    <span class="kw-chip kw-tabular">
                         {{ metrics.top_clusters|length }} topik
                     </span>
                 </div>
 
                 <div class="kw-card__body">
 
-                    {% for cluster in metrics.top_clusters %}
-                    {% widthratio cluster.jumlah_anggota metrics.total_ulasan 100 as cluster_persen %}
-                    <div class="kw-bar-row">
+                    {% if metrics.top_clusters %}
+                    <div class="kw-cluster-list">
+                        {% for cluster in metrics.top_clusters %}
+                        {% widthratio cluster.jumlah_anggota metrics.total_ulasan 100 as cluster_persen %}
+                            {% if is_re or is_analyst %}
+                            <a
+                                href="{% url 'extraction:cluster_detail' cluster.pk %}"
+                                class="kw-cluster-row kw-cluster-row--link"
+                                aria-label="Buka detail cluster {{ cluster.nama_topik }} ({{ cluster.jumlah_anggota }} ulasan)"
+                            >
+                                <div class="kw-cluster-row__main">
+                                    <div class="kw-bar-row__meta">
+                                        <span class="kw-cluster-row__title" title="{{ cluster.nama_topik }}">
+                                            {{ cluster.nama_topik }}
+                                        </span>
+                                        <span class="kw-tabular">
+                                            {{ cluster.jumlah_anggota }} ulasan
+                                        </span>
+                                    </div>
 
-                        <div class="kw-bar-row__meta">
-                            <span>
-                                {% if is_re or is_analyst %}
-                                <a
-                                    href="{% url 'extraction:cluster_detail' cluster.pk %}"
-                                    class="kw-text"
-                                    style="font-weight:600"
-                                >
-                                    {{ cluster.nama_topik }}
-                                </a>
-                                {% else %}
-                                <span class="kw-text" style="font-weight:600">
-                                    {{ cluster.nama_topik }}
-                                </span>
-                                {% endif %}
-                            </span>
+                                    <div
+                                        class="kw-progress"
+                                        role="progressbar"
+                                        aria-label="{{ cluster.nama_topik }}: {{ cluster_persen|default:'0' }}% dari total ulasan"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                        aria-valuenow="{{ cluster_persen|default:'0' }}"
+                                    >
+                                        <span
+                                            class="kw-progress__bar"
+                                            style="width:{{ cluster_persen|default:'0' }}%;background:var(--kw-accent)"
+                                        ></span>
+                                    </div>
+                                </div>
 
-                            <span class="kw-tabular">
-                                {{ cluster.jumlah_anggota }} ulasan
-                            </span>
-                        </div>
+                                <svg class="kw-cluster-row__chevron" aria-hidden="true">
+                                    <use href="#icon-chevron-right"></use>
+                                </svg>
+                            </a>
+                            {% else %}
+                            <div class="kw-cluster-row">
+                                <div class="kw-cluster-row__main">
+                                    <div class="kw-bar-row__meta">
+                                        <span class="kw-cluster-row__title" title="{{ cluster.nama_topik }}">
+                                            {{ cluster.nama_topik }}
+                                        </span>
+                                        <span class="kw-tabular">
+                                            {{ cluster.jumlah_anggota }} ulasan
+                                        </span>
+                                    </div>
 
-                        <div
-                            class="kw-progress"
-                            role="progressbar"
-                            aria-label="{{ cluster.nama_topik }}: {{ cluster_persen|default:'0' }}% dari total ulasan"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            aria-valuenow="{{ cluster_persen|default:'0' }}"
-                        >
-                            <span
-                                class="kw-progress__bar"
-                                style="width:{{ cluster_persen|default:'0' }}%;background:var(--kw-accent)"
-                            ></span>
-                        </div>
-
+                                    <div
+                                        class="kw-progress"
+                                        role="progressbar"
+                                        aria-label="{{ cluster.nama_topik }}: {{ cluster_persen|default:'0' }}% dari total ulasan"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                        aria-valuenow="{{ cluster_persen|default:'0' }}"
+                                    >
+                                        <span
+                                            class="kw-progress__bar"
+                                            style="width:{{ cluster_persen|default:'0' }}%;background:var(--kw-accent)"
+                                        ></span>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
                     </div>
-
-                    {% empty %}
-
+                    {% else %}
                     <div class="kw-empty kw-empty--plain">
                         <span class="kw-empty__icon">
                             <svg aria-hidden="true">
@@ -291,15 +526,14 @@
                             Belum ada cluster yang dapat ditampilkan.
                         </p>
                     </div>
-
-                    {% endfor %}
+                    {% endif %}
                 </div>
             </section>
 
         </div>
 
-        <!-- APPLICATION RATINGS -->
-        <aside class="kw-stack">
+        <!-- APPLICATION RATINGS & WORKSPACE PROGRESS -->
+        <aside class="kw-stack kw-dash-col">
 
             <section class="kw-card">
 
@@ -313,7 +547,7 @@
                         </p>
                     </div>
 
-                    <span class="kw-badge kw-badge--neutral">
+                    <span class="kw-chip kw-tabular">
                         {{ metrics.aplikasi|length }} aplikasi
                     </span>
                 </div>
@@ -364,7 +598,7 @@
                                         </span>
                                     </p>
                                     <p class="kw-app-item__meta">
-                                        {{ app.jumlah_ulasan }} ulasan tersimpan
+                                        <span class="kw-tabular">{{ app.jumlah_ulasan }}</span> ulasan tersimpan
                                     </p>
                                 </div>
                             </div>
@@ -373,10 +607,10 @@
                                 class="kw-app-item__rating"
                                 aria-label="Rata-rata rating {{ app.rata_rating|floatformat:1|default:'belum ada' }} dari 5"
                             >
-                                <span class="kw-app-item__rating-value">
+                                <span class="kw-app-item__rating-value kw-tabular">
                                     {{ app.rata_rating|floatformat:1|default:"—" }}
                                 </span>
-                                <span class="kw-app-item__rating-scale">/5</span>
+                                <span class="kw-app-item__rating-scale kw-tabular">/5</span>
                                 <span class="kw-stars" aria-hidden="true">
                                     <svg><use href="#icon-star"></use></svg>
                                 </span>
@@ -394,7 +628,7 @@
                                 role="listitem"
                                 aria-label="{{ row.bintang }} bintang: {{ row.jumlah }} ulasan, {{ row.persen|floatformat:1 }}%"
                             >
-                                <span class="kw-star-row__label">
+                                <span class="kw-star-row__label kw-tabular">
                                     {{ row.bintang }}
                                     <svg aria-hidden="true"><use href="#icon-star"></use></svg>
                                 </span>
@@ -446,6 +680,94 @@
                     {% endfor %}
                 </div>
 
+            </section>
+
+            <!-- SYMMETRICAL RIGHT-COLUMN SUMMARY CARD -->
+            <section class="kw-card" aria-labelledby="workspace-progress-title">
+                <div class="kw-card__head">
+                    <div>
+                        <h2 class="kw-card__title" id="workspace-progress-title">
+                            Ringkasan Progres
+                        </h2>
+                        <p class="kw-card__desc">
+                            Sebaran tahap validasi hingga eksekusi sprint.
+                        </p>
+                    </div>
+                    <span class="kw-chip kw-tabular">
+                        {{ metrics.total_cluster }} cluster
+                    </span>
+                </div>
+
+                <div class="kw-card__body">
+                    <div class="kw-stage-list">
+                        {% widthratio metrics.cluster_tervalidasi metrics.total_cluster 100 as cluster_valid_pct %}
+                        <div class="kw-stage-row">
+                            <div class="kw-stage-row__head">
+                                <span class="kw-stage-row__title">Validasi Cluster</span>
+                                <span class="kw-stage-row__ratio">{{ metrics.cluster_tervalidasi }}/{{ metrics.total_cluster }}</span>
+                            </div>
+                            <div
+                                class="kw-progress"
+                                role="progressbar"
+                                aria-label="Validasi cluster: {{ metrics.cluster_tervalidasi }} dari {{ metrics.total_cluster }}"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="{{ cluster_valid_pct|default:'0' }}"
+                            >
+                                <span class="kw-progress__bar" style="width:{{ cluster_valid_pct|default:'0' }}%;background:var(--kw-accent)"></span>
+                            </div>
+                            <p class="kw-stage-row__meta">
+                                <span class="kw-tabular">{{ metrics.cluster_menunggu_validasi }}</span> menunggu tinjauan
+                            </p>
+                        </div>
+
+                        {% widthratio metrics.story_disetujui metrics.total_user_story 100 as story_ok_pct %}
+                        <div class="kw-stage-row">
+                            <div class="kw-stage-row__head">
+                                <span class="kw-stage-row__title">Persetujuan User Story</span>
+                                <span class="kw-stage-row__ratio">{{ metrics.story_disetujui }}/{{ metrics.total_user_story }}</span>
+                            </div>
+                            <div
+                                class="kw-progress"
+                                role="progressbar"
+                                aria-label="Persetujuan user story: {{ metrics.story_disetujui }} dari {{ metrics.total_user_story }}"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="{{ story_ok_pct|default:'0' }}"
+                            >
+                                <span class="kw-progress__bar" style="width:{{ story_ok_pct|default:'0' }}%;background:var(--kw-success)"></span>
+                            </div>
+                            <p class="kw-stage-row__meta">
+                                <span class="kw-tabular">{{ metrics.story_menunggu }}</span> menunggu keputusan
+                                &middot;
+                                <span class="kw-tabular">{{ metrics.story_diabaikan }}</span> diabaikan
+                            </p>
+                        </div>
+
+                        {% widthratio metrics.backlog_selesai metrics.backlog_total 100 as backlog_done_pct %}
+                        <div class="kw-stage-row">
+                            <div class="kw-stage-row__head">
+                                <span class="kw-stage-row__title">Eksekusi Sprint Backlog</span>
+                                <span class="kw-stage-row__ratio">{{ metrics.backlog_selesai }}/{{ metrics.backlog_total }}</span>
+                            </div>
+                            <div
+                                class="kw-progress"
+                                role="progressbar"
+                                aria-label="Eksekusi sprint backlog: {{ metrics.backlog_selesai }} dari {{ metrics.backlog_total }}"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="{{ backlog_done_pct|default:'0' }}"
+                            >
+                                <span class="kw-progress__bar" style="width:{{ backlog_done_pct|default:'0' }}%;background:var(--kw-info)"></span>
+                            </div>
+                            <p class="kw-stage-row__meta">
+                                <span class="kw-tabular">{{ metrics.backlog_dikerjakan }}</span> berjalan
+                                &middot;
+                                <span class="kw-tabular">{{ metrics.backlog_siap }}</span> siap dikerjakan
+                            </p>
+                        </div>
+                    </div>
+                </div>
             </section>
         </aside>
 
