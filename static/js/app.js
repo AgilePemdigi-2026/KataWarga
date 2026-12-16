@@ -1659,11 +1659,15 @@
             button.addEventListener("click", function () {
                 var input = document.getElementById(button.dataset.togglePassword);
                 if (!input) return;
-                var isHidden = input.type === "password";
-                input.type = isHidden ? "text" : "password";
-                button.textContent = isHidden ? "Sembunyikan" : "Tampilkan";
-                button.setAttribute("aria-label", isHidden ? "Sembunyikan kata sandi" : "Tampilkan kata sandi");
-                button.setAttribute("aria-pressed", String(isHidden));
+                var willShow = input.type === "password";
+                input.type = willShow ? "text" : "password";
+                var label = willShow ? "Sembunyikan kata sandi" : "Tampilkan kata sandi";
+                button.setAttribute("aria-label", label);
+                button.setAttribute("title", label);
+                button.setAttribute("aria-pressed", String(willShow));
+                if (!button.querySelector("svg")) {
+                    button.textContent = willShow ? "Sembunyikan" : "Tampilkan";
+                }
             });
         });
     }
