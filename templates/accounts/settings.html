@@ -7,15 +7,14 @@
 
     <header class="kw-page-head" style="margin-bottom:0">
         <div>
-            <p class="kw-eyebrow">Preferensi</p>
             <h1 class="kw-title">Pengaturan Tampilan</h1>
             <p class="kw-subtitle">
-                Pilih tema antarmuka KataWarga. Preferensi disimpan di browser ini
-                dan langsung diterapkan tanpa memuat ulang halaman.
+                Pilih tema antarmuka KataWarga. Preferensi disimpan secara lokal di browser ini
+                dan langsung diterapkan di seluruh halaman.
             </p>
         </div>
-        <div class="kw-actions">
-            <a class="kw-btn kw-btn--secondary" href="{% url 'accounts:profile' %}">
+        <div class="kw-actions" style="flex-shrink:0">
+            <a class="kw-btn kw-btn--secondary kw-nowrap" style="white-space:nowrap" href="{% url 'accounts:profile' %}">
                 <svg aria-hidden="true"><use href="#icon-user"></use></svg>
                 Profil saya
             </a>
@@ -38,22 +37,21 @@
                             <span></span><span></span><span></span>
                         </span>
                         <span class="kw-theme-option__label">Mode gelap</span>
-                        <span class="kw-theme-option__desc">Navy workspace, kontras tinggi untuk kerja panjang.</span>
+                        <span class="kw-theme-option__desc">Obsidian gelap dengan aksen ungu Editorial Iris untuk fokus kerja panjang.</span>
                     </button>
                     <button class="kw-theme-option" type="button" data-theme-option="light" aria-pressed="false">
                         <span class="kw-theme-option__swatch kw-theme-option__swatch--light" aria-hidden="true">
                             <span></span><span></span><span></span>
                         </span>
                         <span class="kw-theme-option__label">Mode terang</span>
-                        <span class="kw-theme-option__desc">Latar terang dan lembut untuk ruangan bercahaya.</span>
+                        <span class="kw-theme-option__desc">Alabaster terang berbingkai garis tipis untuk ruangan bercahaya.</span>
                     </button>
                 </div>
 
                 <div class="kw-banner kw-mt-4">
                     <svg aria-hidden="true"><use href="#icon-inbox"></use></svg>
                     <p style="margin:0">
-                        Preferensi tema bersifat lokal per browser. KataWarga belum menyimpan
-                        preferensi tampilan ke profil server agar tidak menambah model data baru.
+                        Preferensi tema disimpan secara lokal di browser ini dan langsung diterapkan di seluruh halaman.
                     </p>
                 </div>
             </div>
@@ -65,21 +63,21 @@
                     <h2 class="kw-card__title">Ringkasan akun</h2>
                 </div>
                 <div class="kw-card__body">
-                    <div class="kw-inline" style="gap:10px">
+                    <div class="kw-user-cell">
                         <span class="kw-avatar" aria-hidden="true">{{ request.user.username|slice:":1"|upper }}</span>
-                        <div style="min-width:0">
-                            <p style="margin:0;font-weight:650;color:var(--kw-text)">{{ request.user.username }}</p>
-                            <p class="kw-help" style="margin-top:1px">{{ request.user.email|default:"Email belum diisi" }}</p>
+                        <div class="kw-user-cell__meta">
+                            <p style="margin:0;font-weight:600;color:var(--kw-text)">{{ request.user.username }}</p>
+                            <p class="kw-user-cell__email">{{ request.user.email|default:"Email belum diisi" }}</p>
                         </div>
                     </div>
-                    <div class="kw-stack kw-mt-4" style="gap:8px">
-                        <div class="kw-between kw-text-sm">
-                            <span class="kw-muted">Peran efektif</span>
+                    <div class="kw-detail-list kw-mt-4" style="padding-top:14px;border-top:1px solid var(--kw-border-soft)">
+                        <div class="kw-detail-list__row">
+                            <span class="kw-detail-list__label">Peran efektif</span>
                             <span class="kw-badge kw-badge--accent">{{ acting_role_label }}</span>
                         </div>
-                        <div class="kw-between kw-text-sm">
-                            <span class="kw-muted">Login terakhir</span>
-                            <span class="kw-text">{{ request.user.last_login|date:"d M Y, H:i"|default:"-" }}</span>
+                        <div class="kw-detail-list__row">
+                            <span class="kw-detail-list__label">Login terakhir</span>
+                            <span class="kw-detail-list__value kw-mono">{{ request.user.last_login|date:"d M Y, H:i"|default:"-" }}</span>
                         </div>
                     </div>
                 </div>

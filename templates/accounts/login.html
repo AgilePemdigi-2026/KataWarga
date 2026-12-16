@@ -1,150 +1,122 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk — KataWarga</title>
+{% extends "accounts/base_auth.html" %}
 
-    <script>
-        (function () {
-            try {
-                var theme = window.localStorage.getItem('kw-theme');
-                var root = document.documentElement;
-                root.classList.remove('light', 'dark');
-                root.classList.add(theme === 'light' ? 'light' : 'dark');
-            } catch (error) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
+{% block title %}Masuk — KataWarga{% endblock %}
+{% block meta_description %}Masuk ke workspace KataWarga.{% endblock %}
+{% block card_aria_labelledby %}login-heading{% endblock %}
 
-    <meta name="theme-color" content="#0f172b">
-    <meta name="description" content="Masuk ke workspace KataWarga.">
-    <link rel="icon" type="image/png" sizes="64x64" href="{% static 'images/favicon.png' %}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'images/apple-touch-icon.png' %}">
-    <link rel="stylesheet" href="{% static 'css/app.css' %}">
-</head>
+{% block auth_card %}
+<header class="kw-auth__head">
+    <h1 id="login-heading">Masuk ke KataWarga</h1>
+    <p>Gunakan akun yang sudah diaktifkan oleh Product Owner atau administrator.</p>
+</header>
 
-<body class="kw-auth-body">
-<main class="kw-auth">
-    <div class="kw-auth__art" aria-hidden="true"></div>
-    <div class="kw-auth__veil" aria-hidden="true"></div>
-
-    <button class="kw-iconbtn kw-auth__theme" type="button" data-theme-toggle aria-label="Ubah tema" title="Ubah tema">
-        <svg class="kw-theme-icon kw-theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
-        </svg>
-        <svg class="kw-theme-icon kw-theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
-        </svg>
-    </button>
-
-    <section class="kw-auth__panel" aria-labelledby="login-heading">
-        <div class="kw-auth__brand">
-            <img class="kw-logo-dark" src="{% static 'images/Logo KataWarga.svg' %}" alt="KataWarga" width="266" height="75">
-            <img class="kw-logo-light" src="{% static 'images/Logo KataWargab.svg' %}" alt="KataWarga" width="266" height="75">
-        </div>
-
-        <div class="kw-auth__card">
-            <header class="kw-auth__head">
-                <h1 id="login-heading">Masuk ke KataWarga</h1>
-                <p>Gunakan akun yang sudah diaktifkan oleh administrator.</p>
-            </header>
-
-            {% if messages %}
-            <div class="kw-stack" style="gap:7px;margin-top:14px">
-                {% for message in messages %}
-                <div class="kw-banner {% if message.tags == 'error' %}kw-banner--danger{% elif message.tags == 'success' %}kw-banner--success{% elif message.tags == 'warning' %}kw-banner--warning{% endif %}" role="status">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex:0 0 auto">
-                        <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                    </svg>
-                    <p style="margin:0">{{ message }}</p>
-                </div>
-                {% endfor %}
-            </div>
+{% if messages %}
+<div class="kw-auth__messages">
+    {% for message in messages %}
+    <div class="kw-banner {% if message.tags == 'error' %}kw-banner--danger{% elif message.tags == 'success' %}kw-banner--success{% elif message.tags == 'warning' %}kw-banner--warning{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            {% if message.tags == 'success' %}
+            <path d="m4.5 12.75 6 6 9-13.5" />
+            {% else %}
+            <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
             {% endif %}
+        </svg>
+        <p>{{ message }}</p>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
 
-            {% if form.non_field_errors %}
-            <div class="kw-banner kw-banner--danger" role="alert">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex:0 0 auto">
-                    <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+{% if form.non_field_errors %}
+<div class="kw-banner kw-banner--danger" role="alert">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+    </svg>
+    <div class="kw-auth__banner-body">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<form method="post" class="kw-auth__form" data-loading>
+    {% csrf_token %}
+    {% if next %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% endif %}
+
+    <div>
+        <label class="kw-label" for="username">Username</label>
+        <input
+            class="kw-input"
+            id="username"
+            type="text"
+            name="username"
+            required
+            autofocus
+            autocomplete="username"
+            value="{{ form.username.value|default_if_none:'' }}"
+            placeholder="Masukkan username"
+            {% if form.username.errors %}aria-invalid="true" aria-describedby="username-error"{% endif %}
+        >
+        {% if form.username.errors %}
+        <p class="kw-help kw-auth__error" id="username-error" role="alert">{{ form.username.errors.0 }}</p>
+        {% endif %}
+    </div>
+
+    <div>
+        <div class="kw-label-row">
+            <label class="kw-label" for="password">Kata sandi</label>
+            <a class="kw-auth__forgot-link" href="{% url 'accounts:forgot_password' %}">Lupa kata sandi?</a>
+        </div>
+        <div class="kw-auth__password">
+            <input
+                class="kw-input"
+                id="password"
+                type="password"
+                name="password"
+                required
+                autocomplete="current-password"
+                placeholder="Masukkan kata sandi"
+                {% if form.password.errors %}aria-invalid="true" aria-describedby="password-error"{% endif %}
+            >
+            <button
+                class="kw-auth__toggle"
+                id="password-toggle"
+                type="button"
+                data-toggle-password="password"
+                aria-label="Tampilkan kata sandi"
+                title="Tampilkan kata sandi"
+                aria-pressed="false"
+            >
+                <svg class="kw-eye-icon kw-eye-icon--show" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0Z" />
+                    <circle cx="12" cy="12" r="3" />
                 </svg>
-                <div>
-                    {% for error in form.non_field_errors %}<p style="margin:0">{{ error }}</p>{% endfor %}
-                </div>
-            </div>
-            {% endif %}
-
-            <form method="post" class="kw-auth__form" data-loading>
-                {% csrf_token %}
-                {% if next %}
-                <input type="hidden" name="next" value="{{ next }}">
-                {% endif %}
-
-                <div>
-                    <label class="kw-label" for="username">Username</label>
-                    <input
-                        class="kw-input"
-                        id="username"
-                        type="text"
-                        name="username"
-                        required
-                        autofocus
-                        autocomplete="username"
-                        value="{{ form.username.value|default_if_none:'' }}"
-                        placeholder="Masukkan username"
-                        {% if form.username.errors %}aria-invalid="true" aria-describedby="username-error"{% endif %}
-                    >
-                    {% if form.username.errors %}
-                    <p class="kw-help" id="username-error" style="color:var(--kw-danger-text)" role="alert">{{ form.username.errors.0 }}</p>
-                    {% endif %}
-                </div>
-
-                <div>
-                    <label class="kw-label" for="password">Kata sandi</label>
-                    <div class="kw-auth__password">
-                        <input
-                            class="kw-input"
-                            id="password"
-                            type="password"
-                            name="password"
-                            required
-                            autocomplete="current-password"
-                            placeholder="Masukkan kata sandi"
-                            aria-describedby="password-toggle"
-                        >
-                        <button
-                            class="kw-auth__toggle"
-                            id="password-toggle"
-                            type="button"
-                            data-toggle-password="password"
-                            aria-label="Tampilkan kata sandi"
-                            aria-pressed="false"
-                        >
-                            Tampilkan
-                        </button>
-                    </div>
-                </div>
-
-                <button class="kw-btn kw-btn--primary kw-btn--block" type="submit" style="min-height:42px;margin-top:3px">
-                    Masuk
-                </button>
-            </form>
-
-            <p class="kw-auth__footer">
-                Belum punya akun?
-                <a href="{% url 'accounts:signup' %}">Daftar akun baru</a>
-            </p>
+                <svg class="kw-eye-icon kw-eye-icon--hide" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                    <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                    <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                    <path d="m2 2 20 20" />
+                </svg>
+            </button>
         </div>
+        {% if form.password.errors %}
+        <p class="kw-help kw-auth__error" id="password-error" role="alert">{{ form.password.errors.0 }}</p>
+        {% endif %}
+    </div>
 
-        <p class="kw-auth__legal">
-            Akses hanya untuk pengguna yang sudah diaktifkan. Hubungi Requirements Engineer
-            atau administrator bila akun Anda belum aktif.
-        </p>
-    </section>
-</main>
+    <button class="kw-btn kw-btn--primary kw-btn--block kw-auth__submit" type="submit">
+        Masuk
+    </button>
+</form>
 
-<script src="{% static 'js/app.js' %}" defer></script>
-</body>
-</html>
+<p class="kw-auth__footer">
+    Belum punya akun?
+    <a href="{% url 'accounts:signup' %}">Daftar akun baru</a>
+</p>
+{% endblock %}
+
+{% block auth_legal %}
+Akses hanya untuk pengguna yang sudah diaktifkan. Hubungi Product Owner
+atau administrator bila akun Anda belum aktif.
+{% endblock %}

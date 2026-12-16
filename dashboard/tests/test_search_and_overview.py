@@ -97,12 +97,23 @@ class SearchAndOverviewTestCase(TestCase):
         self.assertIn("Model Confidence Score", body)
 
         # Komponen Dashboard utama tetap tersedia
-        self.assertIn("Review Sentiment vs. User Story Generation", body)
+        self.assertIn("Review Sentiment vs. User Story", body)
         self.assertIn("Biggest Topic Cluster", body)
         self.assertIn("Rata-rata Rating Aplikasi", body)
 
         # Status Pipeline sengaja dihapus dari desain Dashboard
         self.assertNotIn("Status Pipeline", body)
+
+        # Kartu grafik memiliki tombol rentang (7D/1M/6M/1Y) + Avg Rating pill dan bebas class usang
+        chart_start = body.index("data-dashboard-chart")
+        chart_end = body.index("Biggest Topic Cluster", chart_start)
+        chart_card = body[chart_start:chart_end]
+        self.assertNotIn("kw-status-dot-label", chart_card)
+        self.assertNotIn("kw-chart-caption", chart_card)
+        for range_key in ("7D", "1M", "6M", "1Y"):
+            self.assertIn(f'data-chart-range="{range_key}"', chart_card)
+        self.assertIn("data-chart-avg-pill", chart_card)
+        self.assertIn("Avg Rating:", chart_card)
 
         # Saat belum ada data, grafik menampilkan empty state
         self.assertIn("Tren belum dapat ditampilkan", body)

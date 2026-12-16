@@ -100,14 +100,21 @@ _ACTIVE_SECTIONS = {
     ('reviews', 'csv_template'): 'pipeline',
     ('stories', 'susun'): 'compose',
     ('stories', 'board'): 'stories',
-    ('stories', 'detail'): 'stories',
-    ('stories', 'detail_latest'): 'stories',
+    ('stories', 'detail'): 'story_detail',
+    ('stories', 'detail_latest'): 'story_detail',
     ('backlog', 'list'): 'backlog',
-    ('backlog', 'detail'): 'backlog',
-    ('backlog', 'detail_latest'): 'backlog',
+    ('backlog', 'detail'): 'backlog_detail',
+    ('backlog', 'detail_latest'): 'backlog_detail',
     ('accounts', 'kelola_role'): 'roles',
     ('accounts', 'ubah_role'): 'roles',
     ('accounts', 'toggle_active'): 'roles',
+}
+
+_PAGE_LABELS = {
+    ('dashboard', 'search'): ('Pencarian', 'Workspace'),
+    ('accounts', 'profile'): ('Profil Saya', 'Akun'),
+    ('accounts', 'settings'): ('Pengaturan Tampilan', 'Akun'),
+    ('extraction', 'bandingkan_model'): ('Bandingkan Model', 'Pipeline & Validasi'),
 }
 
 
@@ -140,6 +147,7 @@ def _sidebar_items(effective_role, is_superuser=False, can_manage_roles=False):
             'href': href,
             'group': config.get('group', 'workspace'),
             'group_label': config.get('group_label', 'Workspace'),
+            'is_sub': key in ('story_detail', 'backlog_detail'),
         })
 
     return items
@@ -155,13 +163,16 @@ def navigation(request):
     match = getattr(request, 'resolver_match', None)
     active_section = ''
     active_url_name = ''
+    match_key = ('', '')
     if match is not None:
         active_url_name = match.url_name or ''
-        active_section = _ACTIVE_SECTIONS.get(
-            (match.namespace or '', active_url_name), ''
-        )
+        match_key = (match.namespace or '', active_url_name)
+        active_section = _ACTIVE_SECTIONS.get(match_key, '')
 
     active_config = SIDEBAR_ITEMS.get(active_section, {})
+    fallback_label, fallback_group = _PAGE_LABELS.get(
+        match_key, ('Workspace', 'Workspace')
+    )
 
     # Jangan menggunakan effective_role di sini: simulasi Developer/Analyst/PO
     # tidak boleh memberikan atau mengambil hak kelola akun yang sebenarnya.
@@ -195,8 +206,8 @@ def navigation(request):
         'is_developer': effective_role == User.RolePengguna.TIM_DEVELOPER,
         'active_section': active_section,
         'active_url_name': active_url_name,
-        'active_label': active_config.get('label', 'Workspace'),
-        'active_group_label': active_config.get('group_label', 'Workspace'),
+        'active_label': active_config.get('label', fallback_label),
+        'active_group_label': active_config.get('group_label', fallback_group),
         'sidebar_items': _sidebar_items(
             effective_role,
             is_superuser=bool(is_authenticated and user.is_superuser),

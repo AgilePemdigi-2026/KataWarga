@@ -19,9 +19,9 @@
                 Validasi Ekstraksi.
                 {% endif %}
             </p>
-            <div class="kw-inline kw-mt-2" style="gap:8px;flex-wrap:wrap">
-                <span class="kw-badge {% if ekstraktor_aktif_nama == 'aturan' %}kw-badge--warning{% else %}kw-badge--info{% endif %}">
-                    Ekstraktor aktif: {{ ekstraktor_aktif_label }}
+            <div class="kw-inline kw-mt-2" style="gap:10px;flex-wrap:wrap">
+                <span class="kw-status-dot-label {% if ekstraktor_aktif_nama == 'aturan' %}kw-status-dot-label--warning{% else %}kw-status-dot-label--info{% endif %}">
+                    Ekstraktor aktif: <strong class="kw-text">{{ ekstraktor_aktif_label }}</strong>
                 </span>
             </div>
         </div>
@@ -33,6 +33,21 @@
                 Impor CSV
             </a>
             <a class="kw-btn kw-btn--secondary" href="{% url 'extraction:bandingkan_model' %}">Bandingkan Model</a>
+            <button
+                type="button"
+                class="kw-btn kw-btn--primary"
+                data-pipeline-drawer-toggle="pipeline-drawer"
+                aria-controls="pipeline-drawer"
+                aria-expanded="{% if job_aktif %}true{% else %}false{% endif %}"
+            >
+                {% if job_aktif %}
+                <span class="kw-spinner" data-server-spinner="1" style="width:13px;height:13px;border-width:2px" aria-hidden="true"></span>
+                <span>Sedang Berjalan…</span>
+                {% else %}
+                <svg aria-hidden="true"><use href="#icon-play"></use></svg>
+                <span>Jalankan Ekstraksi</span>
+                {% endif %}
+            </button>
             {% else %}
             <span class="kw-badge kw-badge--neutral">
                 <svg aria-hidden="true"><use href="#icon-validasi"></use></svg>
@@ -43,19 +58,45 @@
     </header>
 
     {% if can_run %}
-    <form
-        method="post"
-        action="{% url 'extraction:run_pipeline' %}"
-        id="pipeline-run-form"
-        data-pipeline-form
-        class="kw-card"
+    <!-- Progressive Disclosure Pipeline Runner Drawer (Form ALWAYS in DOM) -->
+    <div
+        id="pipeline-drawer"
+        class="kw-pipeline-drawer{% if job_aktif %} is-open{% endif %}"
+        data-pipeline-drawer
+        data-default-open="{% if job_aktif %}true{% else %}false{% endif %}"
     >
-        {% csrf_token %}
-        <input type="hidden" name="opsi_form" value="1">
-        <div class="kw-card__body kw-stack" style="gap:12px">
-            <div class="kw-inline" style="gap:12px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between">
-                <div class="kw-inline" style="gap:12px;flex-wrap:wrap;align-items:flex-end;flex:1 1 540px">
-                    <div class="kw-filter-bar__field" style="min-width:170px">
+        <div class="kw-pipeline-drawer__body">
+            <div class="kw-between kw-mb-3" style="align-items:flex-start">
+                <div>
+                    <h2 class="kw-card__title">Konfigurasi Ekstraksi &amp; Clustering</h2>
+                    <p class="kw-card__desc">
+                        Atur sumber ulasan dan cakupan ekstraksi sebelum menjalankan proses latar belakang di server.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    class="kw-iconbtn kw-iconbtn--ghost"
+                    data-pipeline-drawer-close
+                    aria-label="Tutup konfigurasi pipeline"
+                    title="Tutup"
+                >
+                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                </button>
+            </div>
+
+            <form
+                method="post"
+                action="{% url 'extraction:run_pipeline' %}"
+                id="pipeline-run-form"
+                data-pipeline-form
+                class="kw-stack"
+                style="gap:14px"
+            >
+                {% csrf_token %}
+                <input type="hidden" name="opsi_form" value="1">
+
+                <div class="kw-form-grid kw-form-grid--3">
+                    <div>
                         <label class="kw-label" for="run-aplikasi">Target aplikasi</label>
                         <select class="kw-select" id="run-aplikasi" name="aplikasi" {% if job_aktif %}disabled{% endif %}>
                             <option value="">Semua aplikasi aktif</option>
@@ -64,7 +105,7 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="kw-filter-bar__field" style="min-width:160px">
+                    <div>
                         <label class="kw-label" for="run-jumlah">Ulasan terbaru / app</label>
                         <select class="kw-select" id="run-jumlah" name="jumlah_scrape" {% if job_aktif %}disabled{% endif %}>
                             {% for n in pilihan_jumlah_scrape %}
@@ -72,35 +113,39 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="kw-filter-bar__field" style="min-width:170px">
+                    <div>
                         <label class="kw-label" for="run-bintang">Filter bintang</label>
                         <select class="kw-select" id="run-bintang" name="filter_bintang" {% if job_aktif %}disabled{% endif %}>
                             <option value="semua" selected>Semua bintang (1–5)</option>
                             <option value="keluhan">Fokus keluhan (1–3)</option>
                         </select>
                     </div>
-                    <label class="kw-inline" style="gap:8px;cursor:pointer;padding:8px 0;font-size:13px">
-                        <input type="checkbox" name="tarik_ulasan" value="1" checked {% if job_aktif %}disabled{% endif %}>
-                        <span>Tarik ulasan baru Play Store</span>
-                    </label>
                 </div>
 
-                <button type="submit" class="kw-btn kw-btn--primary" id="btn-run-pipeline" {% if job_aktif %}disabled{% endif %}>
-                    {% if job_aktif %}
-                    <span class="kw-spinner" data-server-spinner="1" style="width:13px;height:13px;border-width:2px" aria-hidden="true"></span>
-                    <span>Sedang Berjalan…</span>
-                    {% else %}
-                    <svg aria-hidden="true"><use href="#icon-play"></use></svg>
-                    <span>Jalankan Ekstraksi</span>
-                    {% endif %}
-                </button>
-            </div>
-            <p class="kw-help" style="margin:0">
-                Urutan: Scraping Play Store (ulasan terbaru, aman duplikat) → Filter → Ekstraksi AI → Klasifikasi → Gabung Cluster Menunggu Validasi → Penamaan.
-                Estimasi Gemini: <strong>250/app (~5–8 menit)</strong>; <strong>1.000/app (~25–30 menit)</strong>. Hilangkan centang jika hanya memproses ulasan hasil Impor CSV.
-            </p>
+                <div class="kw-between" style="padding-top:10px;border-top:1px solid var(--kw-border-soft)">
+                    <label class="kw-inline" style="gap:8px;cursor:pointer;font-size:13.5px">
+                        <input class="kw-check" type="checkbox" name="tarik_ulasan" value="1" checked {% if job_aktif %}disabled{% endif %}>
+                        <span>Tarik ulasan baru dari Play Store sebelum ekstraksi</span>
+                    </label>
+
+                    <button type="submit" class="kw-btn kw-btn--primary" id="btn-run-pipeline" {% if job_aktif %}disabled{% endif %}>
+                        {% if job_aktif %}
+                        <span class="kw-spinner" data-server-spinner="1" style="width:13px;height:13px;border-width:2px" aria-hidden="true"></span>
+                        <span>Sedang Berjalan…</span>
+                        {% else %}
+                        <svg aria-hidden="true"><use href="#icon-play"></use></svg>
+                        <span>Jalankan Ekstraksi</span>
+                        {% endif %}
+                    </button>
+                </div>
+
+                <p class="kw-help" style="margin:0">
+                    Alur otomatis: Scraping Play Store (aman duplikat) &rarr; Filter &rarr; Ekstraksi AI &rarr; Klasifikasi &rarr; Gabung Cluster Menunggu Validasi &rarr; Penamaan.
+                    Estimasi Gemini: <strong>250/app (~5–8 menit)</strong>; <strong>1.000/app (~25–30 menit)</strong>. Hilangkan centang jika hanya memproses ulasan hasil Impor CSV.
+                </p>
+            </form>
         </div>
-    </form>
+    </div>
     {% endif %}
 
     {% if can_run and notifikasi_pipeline %}
@@ -112,7 +157,7 @@
                 <div style="min-width:0">
                     <p style="margin:0">
                         <strong>{{ notif.judul }}</strong>
-                        <span class="kw-help" style="margin-left:6px">{{ notif.get_tahap_display }} · {{ notif.dibuat_pada|date:"d M Y, H:i" }}</span>
+                        <span class="kw-help kw-mono" style="margin-left:6px">{{ notif.get_tahap_display }} · {{ notif.dibuat_pada|date:"d M Y, H:i" }}</span>
                     </p>
                     {% if notif.pesan %}
                     <p class="kw-help" style="margin:3px 0 0;color:inherit">{{ notif.pesan|truncatechars:260 }}</p>
@@ -131,19 +176,30 @@
     {% if can_run and jumlah_aturan %}
     <div class="kw-banner kw-banner--warning" role="status">
         <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
-        <div>
+        <div style="min-width:0;flex:1">
             <p style="margin:0">
-                <strong>Terdapat {{ jumlah_aturan }} hasil ekstraksi dari mode Aturan (keyakinan 0,60).</strong>
+                <strong>Terdapat {{ jumlah_aturan }} hasil ekstraksi berbasis aturan dasar (keyakinan 0,60).</strong>
             </p>
             <p class="kw-help" style="margin:4px 0 0;color:inherit">
-                Mode Aturan menyalin kalimat ulasan mentah tanpa reformulasi LLM.
                 {% if ekstraktor_aktif_nama == 'aturan' %}
-                Isi <code class="kw-code">LLM_BASE_URL</code> atau <code class="kw-code">GEMINI_API_KEY</code> di konfigurasi server, lalu jalankan
+                Mode aturan dasar menyalin teks ulasan tanpa reformulasi AI. Hubungi administrator server untuk mengaktifkan ekstraktor AI agar kualitas ekstraksi meningkat.
                 {% else %}
-                Untuk membersihkan hasil Aturan dan mengekstrak ulang dengan {{ ekstraktor_aktif_label }} (tanpa menyentuh Sprint Backlog yang sudah disetujui), jalankan:
+                Hasil lama ini masih berasal dari mode aturan dasar, sedangkan ekstraktor aktif kini menggunakan {{ ekstraktor_aktif_label }}. Anda dapat meminta administrator mengekstrak ulang data lama tanpa menyentuh Sprint Backlog yang sudah disetujui.
                 {% endif %}
-                <code class="kw-code">python manage.py run_pipeline --skip-scrape --ganti-aturan --sumber manual</code>.
             </p>
+            <details class="kw-details kw-mt-2">
+                <summary class="kw-text-xs kw-font-semibold" style="text-decoration:underline;text-underline-offset:3px">
+                    Panduan teknis administrator
+                </summary>
+                <p class="kw-help" style="margin:6px 0 0;color:inherit">
+                    {% if ekstraktor_aktif_nama == 'aturan' %}
+                    Pastikan <code class="kw-code">LLM_BASE_URL</code> atau <code class="kw-code">GEMINI_API_KEY</code> telah diisi pada konfigurasi server, kemudian jalankan:
+                    {% else %}
+                    Jalankan perintah berikut di server untuk mengganti hasil mode aturan dengan {{ ekstraktor_aktif_label }} secara aman:
+                    {% endif %}
+                    <code class="kw-code">python manage.py run_pipeline --skip-scrape --ganti-aturan --sumber manual</code>
+                </p>
+            </details>
         </div>
     </div>
     {% endif %}
@@ -156,7 +212,7 @@
             <div>
                 <p style="margin:0">
                     <strong>{{ job_terakhir.ringkasan|default:"Proses ekstraksi selesai" }}</strong>
-                    <span class="kw-help" style="margin-left:6px">Job #{{ job_terakhir.pk }} · selesai {{ job_terakhir.selesai_pada|date:"d M Y, H:i:s" }}</span>
+                    <span class="kw-help kw-mono" style="margin-left:6px">Job #{{ job_terakhir.pk }} · selesai {{ job_terakhir.selesai_pada|date:"d M Y, H:i:s" }}</span>
                 </p>
                 {% if job_terakhir.peringatan %}
                 <p class="kw-help" style="margin:4px 0 0;color:inherit">{{ job_terakhir.peringatan }}</p>
@@ -169,7 +225,7 @@
             <div>
                 <p style="margin:0">
                     <strong>Proses ekstraksi gagal</strong>
-                    <span class="kw-help" style="margin-left:6px">Job #{{ job_terakhir.pk }} · {{ job_terakhir.selesai_pada|date:"d M Y, H:i:s" }}</span>
+                    <span class="kw-help kw-mono" style="margin-left:6px">Job #{{ job_terakhir.pk }} · {{ job_terakhir.selesai_pada|date:"d M Y, H:i:s" }}</span>
                 </p>
                 {% if job_terakhir.pesan_error %}
                 <p class="kw-help" style="margin:4px 0 0;color:inherit">{{ job_terakhir.pesan_error|truncatechars:260 }}</p>
@@ -271,80 +327,190 @@
     </div>
 
     <!-- ==================================================================
-         STATISTIK PIPELINE
+         NOTION 6-CELL INLINE METRIC STRIP
          ================================================================== -->
-    <section class="kw-grid kw-grid--4 kw-grid--stats" aria-label="Statistik pipeline">
-        <div class="kw-mini-stat">
-            <p class="kw-mini-stat__value kw-tabular">{{ stats.total_ulasan }}</p>
-            <p class="kw-mini-stat__label">Review Tersimpan</p>
+    <section class="kw-metric-strip kw-metric-strip--6" aria-label="Statistik pipeline">
+        <div class="kw-metric-cell">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Review Tersimpan</span>
+            </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ stats.total_ulasan }}</p>
         </div>
-        <div class="kw-mini-stat" style="border-color:var(--kw-success-border)">
-            <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-success-text)">{{ stats.ulasan_lolos }}</p>
-            <p class="kw-mini-stat__label">Lolos Filter</p>
+        <div class="kw-metric-cell kw-metric-cell--success">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Lolos Filter</span>
+                <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+            </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ stats.ulasan_lolos }}</p>
         </div>
-        <div class="kw-mini-stat" style="border-color:var(--kw-warning-border)">
-            <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-warning-text)">{{ stats.ulasan_dibuang }}</p>
-            <p class="kw-mini-stat__label">Dibuang</p>
+        <div class="kw-metric-cell kw-metric-cell--warning">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Dibuang</span>
+                <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+            </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ stats.ulasan_dibuang }}</p>
         </div>
-        <div class="kw-mini-stat" style="border-color:var(--kw-accent-border)">
-            <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-accent-text)">{{ stats.total_ekstraksi }}</p>
-            <p class="kw-mini-stat__label">Hasil Ekstraksi</p>
+        <div class="kw-metric-cell kw-metric-cell--accent">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Hasil Ekstraksi</span>
+                <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+            </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ stats.total_ekstraksi }}</p>
         </div>
-        <div class="kw-mini-stat" style="border-color:var(--kw-warning-border)">
-            <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-warning-text)">{{ stats.cluster_menunggu }}</p>
-            <p class="kw-mini-stat__label">Cluster Menunggu</p>
+        <div class="kw-metric-cell kw-metric-cell--warning">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Cluster Menunggu</span>
+                <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+            </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ stats.cluster_menunggu }}</p>
         </div>
-        <div class="kw-mini-stat" style="border-color:var(--kw-success-border)">
-            <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-success-text)">{{ stats.cluster_tervalidasi }}</p>
-            <p class="kw-mini-stat__label">Cluster Tervalidasi</p>
+        <div class="kw-metric-cell kw-metric-cell--success">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Cluster Tervalidasi</span>
+                <span class="kw-metric-cell__dot" aria-hidden="true"></span>
+            </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ stats.cluster_tervalidasi }}</p>
         </div>
     </section>
 
     <!-- ==================================================================
-         FILTER REVIEW
+         AIRBNB QUICK-CATEGORY RAIL + SEGMENTED SEARCH & FILTER PILL
          ================================================================== -->
-    <form method="get" action="{% url 'extraction:pipeline' %}" class="kw-filter-bar" role="search">
-        <div class="kw-filter-bar__field kw-filter-bar__grow">
-            <label class="kw-label" for="q">Cari isi ulasan</label>
-            <input class="kw-input" id="q" type="search" name="q" value="{{ query }}" placeholder="Kata kunci komentar…">
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="aplikasi">Aplikasi</label>
-            <select class="kw-select" id="aplikasi" name="aplikasi" data-auto-submit>
-                <option value="">Semua aplikasi</option>
+    <div class="kw-stack" style="gap:12px">
+        <div class="kw-category-bar">
+            <nav class="kw-category-rail" aria-label="Filter cepat aplikasi">
+                <a
+                    class="kw-category-pill {% if not selected_app %}is-active{% endif %}"
+                    href="?{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}{% endif %}"
+                >
+                    Semua aplikasi
+                </a>
                 {% for app in apps %}
-                <option value="{{ app.package_name }}" {% if selected_app == app.package_name %}selected{% endif %}>{{ app.nama_aplikasi }}</option>
+                <a
+                    class="kw-category-pill {% if selected_app == app.package_name %}is-active{% endif %}"
+                    href="?aplikasi={{ app.package_name|urlencode }}{% if selected_status %}&amp;status={{ selected_status|urlencode }}{% endif %}{% if selected_jenis %}&amp;jenis={{ selected_jenis|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"
+                >
+                    {{ app.nama_aplikasi }}
+                </a>
                 {% endfor %}
-            </select>
+            </nav>
         </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="status">Status filter</label>
-            <select class="kw-select" id="status" name="status" data-auto-submit>
-                <option value="">Semua status</option>
-                {% for code, label in status_choices %}
-                <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="kw-filter-bar__field">
-            <label class="kw-label" for="jenis">Jenis kebutuhan</label>
-            <select class="kw-select" id="jenis" name="jenis" data-auto-submit>
-                <option value="">Semua jenis</option>
-                {% for code, label in jenis_choices %}
-                <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="kw-inline">
-            <button class="kw-btn kw-btn--secondary kw-btn--sm" type="submit">
-                <svg aria-hidden="true"><use href="#icon-filter"></use></svg>
-                Terapkan
-            </button>
-            {% if selected_app or selected_status or selected_jenis or query %}
-            <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:pipeline' %}">Reset</a>
+
+        <form method="get" action="{% url 'extraction:pipeline' %}" class="kw-airbnb-bar" data-airbnb-bar role="search">
+            {% if selected_app %}
+            <input type="hidden" name="aplikasi" value="{{ selected_app }}">
             {% endif %}
+
+            <div class="kw-airbnb-bar__seg kw-airbnb-bar__seg--grow">
+                <label class="kw-airbnb-bar__label" for="q">Cari isi ulasan</label>
+                <div class="kw-airbnb-bar__control">
+                    <input
+                        class="kw-airbnb-bar__input"
+                        id="q"
+                        type="search"
+                        name="q"
+                        value="{{ query }}"
+                        placeholder="Kata kunci komentar pengguna…"
+                        autocomplete="off"
+                    >
+                    <button
+                        type="button"
+                        class="kw-airbnb-bar__clear"
+                        data-airbnb-clear="#q"
+                        aria-label="Hapus kata kunci"
+                        hidden
+                    >
+                        <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="kw-airbnb-bar__seg">
+                <label class="kw-airbnb-bar__label" for="status">Status filter</label>
+                <div class="kw-airbnb-bar__control">
+                    <select class="kw-airbnb-bar__select" id="status" name="status" data-auto-submit>
+                        <option value="">Semua status</option>
+                        {% for code, label in status_choices %}
+                        <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="kw-airbnb-bar__seg">
+                <label class="kw-airbnb-bar__label" for="jenis">Jenis kebutuhan</label>
+                <div class="kw-airbnb-bar__control">
+                    <select class="kw-airbnb-bar__select" id="jenis" name="jenis" data-auto-submit>
+                        <option value="">Semua jenis</option>
+                        {% for code, label in jenis_choices %}
+                        <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="kw-airbnb-bar__actions">
+                <button class="kw-airbnb-bar__submit kw-nowrap" type="submit">
+                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                    <span>Terapkan</span>
+                </button>
+            </div>
+        </form>
+
+        {% if selected_app or selected_status or selected_jenis or query %}
+        <div class="kw-active-filters" aria-label="Filter aktif">
+            {% if query %}
+            <span class="kw-filter-chip">
+                <span>Kata kunci: “{{ query }}”</span>
+                <a
+                    class="kw-filter-chip__remove"
+                    aria-label="Hapus filter kata kunci"
+                    href="?{% if selected_app %}aplikasi={{ selected_app|urlencode }}&amp;{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}{% endif %}"
+                >
+                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                </a>
+            </span>
+            {% endif %}
+            {% if selected_app %}
+            <span class="kw-filter-chip">
+                <span>Aplikasi: {% for app in apps %}{% if app.package_name == selected_app %}{{ app.nama_aplikasi }}{% endif %}{% endfor %}</span>
+                <a
+                    class="kw-filter-chip__remove"
+                    aria-label="Hapus filter aplikasi"
+                    href="?{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}{% endif %}"
+                >
+                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                </a>
+            </span>
+            {% endif %}
+            {% if selected_status %}
+            <span class="kw-filter-chip">
+                <span>Status: {% for code, label in status_choices %}{% if code == selected_status %}{{ label }}{% endif %}{% endfor %}</span>
+                <a
+                    class="kw-filter-chip__remove"
+                    aria-label="Hapus filter status"
+                    href="?{% if selected_app %}aplikasi={{ selected_app|urlencode }}&amp;{% endif %}{% if selected_jenis %}jenis={{ selected_jenis|urlencode }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}{% endif %}"
+                >
+                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                </a>
+            </span>
+            {% endif %}
+            {% if selected_jenis %}
+            <span class="kw-filter-chip">
+                <span>Jenis: {% for code, label in jenis_choices %}{% if code == selected_jenis %}{{ label }}{% endif %}{% endfor %}</span>
+                <a
+                    class="kw-filter-chip__remove"
+                    aria-label="Hapus filter jenis"
+                    href="?{% if selected_app %}aplikasi={{ selected_app|urlencode }}&amp;{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}{% endif %}"
+                >
+                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                </a>
+            </span>
+            {% endif %}
+            <a class="kw-btn kw-btn--ghost kw-btn--xs" href="{% url 'extraction:pipeline' %}">Hapus semua</a>
         </div>
-    </form>
+        {% endif %}
+    </div>
 
     <!-- ==================================================================
          RINGKASAN CLUSTER (contract: id="hasil-cluster")
@@ -361,31 +527,42 @@
             </a>
         </div>
 
-        <div class="kw-grid kw-grid--3">
+        <div class="kw-grid kw-grid--4">
             {% for cluster in clusters %}
-            <a class="kw-card kw-card--link" href="{% url 'extraction:cluster_detail' cluster.pk %}">
-                <div class="kw-card__body">
-                    <div class="kw-between" style="align-items:flex-start">
-                        <h3 class="kw-card__title" style="font-size:13px">{{ cluster.nama_topik }}</h3>
-                        <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
-                            {{ cluster.get_status_cluster_display }}
-                        </span>
-                    </div>
-                    <div class="kw-inline kw-mt-2" style="gap:6px;flex-wrap:wrap">
+            <a class="kw-card kw-card--link" style="display:flex;flex-direction:column;height:100%" href="{% url 'extraction:cluster_detail' cluster.pk %}">
+                <div class="kw-card__body" style="display:flex;flex-direction:column;gap:10px;flex:1">
+                    <div class="kw-between" style="gap:8px;align-items:center">
                         {% with app=cluster.aplikasi_efektif %}
                         {% if app %}
                         {% include 'partials/_app_badge.html' with app=app %}
+                        {% else %}
+                        <span class="kw-mono kw-text-xs kw-muted">#{{ cluster.pk }}</span>
                         {% endif %}
                         {% endwith %}
-                        <span class="kw-card__desc" style="margin:0">{{ cluster.jumlah_anggota }} ulasan anggota</span>
+                        <span class="kw-status-dot-label kw-text-xs {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-status-dot-label--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-status-dot-label--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-status-dot-label--accent{% else %}kw-status-dot-label--neutral{% endif %}">
+                            {{ cluster.get_status_cluster_display }}
+                        </span>
                     </div>
-                    <div class="kw-mt-2">{% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}</div>
+
+                    <h3 class="kw-card__title" style="font-size:14px">{{ cluster.nama_topik }}</h3>
+
+                    <div class="kw-inline kw-text-xs kw-muted" style="gap:6px">
+                        <span class="kw-mono">{{ cluster.jumlah_anggota }} ulasan</span>
+                        <span aria-hidden="true">&middot;</span>
+                        {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster compact=True %}
+                    </div>
+
                     {% with contoh=cluster.anggota_set.all|first %}
                     {% if contoh %}
-                    <p class="kw-review__text" style="margin-top:8px;font-style:italic">"{{ contoh.hasil_ekstraksi.ulasan.isi_ulasan|truncatechars:130 }}"</p>
+                    <p class="kw-review__text" style="margin:0;font-size:13px;color:var(--kw-muted)">
+                        “{{ contoh.hasil_ekstraksi.ulasan.isi_ulasan|truncatechars:110 }}”
+                    </p>
                     {% endif %}
                     {% endwith %}
-                    <p class="kw-help kw-mt-2" style="color:var(--kw-accent-text);font-weight:600">Buka detail &rarr;</p>
+
+                    <p class="kw-text-xs kw-font-semibold kw-accent" style="margin:auto 0 0;padding-top:8px">
+                        Buka detail &rarr;
+                    </p>
                 </div>
             </a>
             {% empty %}
@@ -404,7 +581,7 @@
     </section>
 
     <!-- ==================================================================
-         DAFTAR REVIEW ASLI
+         DAFTAR REVIEW ASLI & HASIL EKSTRAKSI
          ================================================================== -->
     <section class="kw-stack">
         <div class="kw-between">
@@ -412,20 +589,11 @@
                 <h2 class="kw-section-title">Review Asli &amp; Hasil Ekstraksi</h2>
                 <p class="kw-section-desc">Setiap ulasan menampilkan status filter dan elemen Who-What-Why.</p>
             </div>
-            <div class="kw-inline" aria-label="Legenda status review">
-                <span class="kw-status kw-status--success">
-                    <span class="kw-status-dot"></span>
-                    Lolos
-                </span>
-                <span class="kw-status kw-status--danger">
-                    <span class="kw-status-dot"></span>
-                    Dibuang
-                </span>
-                <span class="kw-status kw-status--neutral">
-                    <span class="kw-status-dot"></span>
-                    Belum Diproses
-                </span>
-                <span class="kw-badge kw-badge--neutral">{{ page_obj.paginator.count }} review</span>
+            <div class="kw-inline" style="gap:12px" aria-label="Legenda status review">
+                <span class="kw-status-dot-label kw-status-dot-label--success kw-text-xs">Lolos</span>
+                <span class="kw-status-dot-label kw-status-dot-label--danger kw-text-xs">Dibuang</span>
+                <span class="kw-status-dot-label kw-status-dot-label--neutral kw-text-xs">Belum Diproses</span>
+                <span class="kw-badge kw-badge--neutral kw-mono">{{ page_obj.paginator.count }} review</span>
             </div>
         </div>
 
@@ -434,30 +602,26 @@
             <div class="kw-card__head kw-review-card__head">
                 <div class="kw-review-card__meta">
                     {% include 'partials/_app_badge.html' with app=u.aplikasi %}
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
-                        {{ u.tanggal_ulasan }}
-                    </span>
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-star"></use></svg>
+                    <span class="kw-mono kw-text-xs kw-muted">{{ u.tanggal_ulasan }}</span>
+                    <span class="kw-muted-2" aria-hidden="true">&middot;</span>
+                    <span class="kw-inline kw-mono kw-text-xs kw-muted" style="gap:4px">
+                        <svg aria-hidden="true" style="width:12px;height:12px;color:var(--kw-warning)"><use href="#icon-star"></use></svg>
                         {{ u.skor_bintang }}/5
                     </span>
-                    <span class="kw-help" style="margin:0">{{ u.username_reviewer|default:"pengulas" }}</span>
+                    <span class="kw-muted-2" aria-hidden="true">&middot;</span>
+                    <span class="kw-text-xs kw-muted">{{ u.username_reviewer|default:"pengulas" }}</span>
                 </div>
 
                 {% if u.status_filter == 'LOLOS' %}
-                <span class="kw-status kw-status--success">
-                    <span class="kw-status-dot"></span>
+                <span class="kw-status-dot-label kw-status-dot-label--success">
                     {{ u.get_status_filter_display }}
                 </span>
                 {% elif u.status_filter == 'DIBUANG' %}
-                <span class="kw-status kw-status--danger">
-                    <span class="kw-status-dot"></span>
+                <span class="kw-status-dot-label kw-status-dot-label--danger">
                     {{ u.get_status_filter_display }}{% if u.alasan_filter %} · {{ u.get_alasan_filter_display }}{% endif %}
                 </span>
                 {% else %}
-                <span class="kw-status kw-status--neutral">
-                    <span class="kw-status-dot"></span>
+                <span class="kw-status-dot-label kw-status-dot-label--neutral">
                     Belum Diproses
                 </span>
                 {% endif %}
@@ -480,34 +644,32 @@
                     {% for h in u.hasil_ekstraksi_set.all %}
                     <div class="kw-extraction">
                         <div class="kw-extraction__head">
-                            <p class="kw-extraction__title">Ekstraksi #{{ h.pk }}</p>
-                            <div class="kw-extraction__meta">
+                            <p class="kw-extraction__title kw-mono">Ekstraksi #{{ h.pk }}</p>
+                            <div class="kw-extraction__meta" style="gap:10px">
                                 {% include 'extraction/partials/_jenis_badge.html' with h=h %}
-                                <span class="kw-badge kw-badge--neutral">
-                                    Keyakinan {{ h.skor_confidence|floatformat:2 }}
-                                </span>
-                                <span class="kw-badge {% if h.status_validasi == 'TERVALIDASI' %}kw-badge--success{% elif h.status_validasi == 'DIHAPUS' %}kw-badge--danger{% else %}kw-badge--warning{% endif %}">
+                                <span class="kw-mono kw-text-xs kw-muted">Keyakinan {{ h.skor_confidence|floatformat:2 }}</span>
+                                <span class="kw-status-dot-label kw-text-xs {% if h.status_validasi == 'TERVALIDASI' %}kw-status-dot-label--success{% elif h.status_validasi == 'DIHAPUS' %}kw-status-dot-label--danger{% else %}kw-status-dot-label--warning{% endif %}">
                                     {{ h.get_status_validasi_display }}
                                 </span>
                             </div>
                         </div>
 
-                        <div class="kw-grid kw-grid--3" style="gap:8px;margin-top:10px">
-                            <div class="kw-who">
-                                <span class="kw-who__label">WHO</span>
-                                <span class="kw-who__text">{{ h.teks_who|default:"(implisit / pengguna)" }}</span>
+                        <div class="kw-www-grid kw-mt-2">
+                            <div class="kw-www-item kw-www-item--who">
+                                <span class="kw-www-item__label">WHO</span>
+                                <p class="kw-www-item__text">{{ h.teks_who|default:"(implisit / pengguna)" }}</p>
                             </div>
-                            <div class="kw-what">
-                                <span class="kw-what__label">WHAT</span>
-                                <span class="kw-what__text">{{ h.teks_what }}</span>
+                            <div class="kw-www-item kw-www-item--what">
+                                <span class="kw-www-item__label">WHAT</span>
+                                <p class="kw-www-item__text kw-font-semibold">{{ h.teks_what }}</p>
                             </div>
-                            <div class="kw-why">
-                                <span class="kw-why__label">WHY</span>
-                                <span class="kw-why__text">{{ h.teks_why|default:"(tidak disebutkan)" }}</span>
+                            <div class="kw-www-item kw-www-item--why">
+                                <span class="kw-www-item__label">WHY</span>
+                                <p class="kw-www-item__text">{{ h.teks_why|default:"(tidak disebutkan)" }}</p>
                             </div>
                         </div>
 
-                        <div class="kw-extraction__clusters" style="margin-top:9px">
+                        <div class="kw-extraction__clusters" style="margin-top:10px">
                             <span>Cluster:</span>
                             {% for anggota in h.cluster_set.all %}
                             <a href="{% url 'extraction:cluster_detail' anggota.cluster.pk %}">{{ anggota.cluster.nama_topik }}</a>{% if not forloop.last %}, {% endif %}
@@ -539,7 +701,7 @@
 
         {% if page_obj.paginator.num_pages > 1 %}
         <div class="kw-between">
-            <p class="kw-help" style="margin:0">
+            <p class="kw-help kw-mono" style="margin:0">
                 Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}
                 &middot; {{ page_obj.paginator.count }} review
             </p>
@@ -564,13 +726,22 @@
     {% if can_run %}
     <div class="kw-banner">
         <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
-        <p style="margin:0">
-            <strong>Catatan pipeline:</strong> tombol <strong>Jalankan Ekstraksi</strong> berjalan di
-            latar belakang server (aman berpindah halaman/refresh) dan mencakup penarikan ulasan terbaru
-            Play Store, filtering, ekstraksi who-what-why, serta penggabungan cluster <em>Menunggu Validasi</em>
-            tanpa menyentuh cluster <em>Tervalidasi</em> maupun Sprint Backlog. Untuk penjadwalan harian,
-            gunakan <code class="kw-code">python manage.py run_pipeline --sumber cron</code>.
-        </p>
+        <div style="min-width:0;flex:1">
+            <p style="margin:0">
+                <strong>Catatan pipeline:</strong> proses <strong>Jalankan Ekstraksi</strong> berjalan di
+                latar belakang server (aman berpindah halaman atau refresh) dan mencakup penarikan ulasan terbaru
+                Play Store, filtering, ekstraksi who-what-why, serta penggabungan cluster <em>Menunggu Validasi</em>
+                tanpa menyentuh cluster <em>Tervalidasi</em> maupun Sprint Backlog.
+            </p>
+            <details class="kw-details kw-mt-2">
+                <summary class="kw-text-xs kw-font-semibold" style="text-decoration:underline;text-underline-offset:3px">
+                    Penjadwalan otomatis harian (Administrator)
+                </summary>
+                <p class="kw-help" style="margin:6px 0 0;color:inherit">
+                    Untuk eksekusi terjadwal melalui cron server, gunakan <code class="kw-code">python manage.py run_pipeline --sumber cron</code>.
+                </p>
+            </details>
+        </div>
     </div>
     {% endif %}
 </div>

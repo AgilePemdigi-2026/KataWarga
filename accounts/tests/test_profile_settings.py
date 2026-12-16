@@ -82,3 +82,18 @@ def test_login_page_uses_shared_design_system(client):
     assert "css/app.css" in body
     assert "js/app.js" in body
     assert "Masuk ke KataWarga" in body
+    assert reverse("accounts:forgot_password") in body
+    assert "Lupa kata sandi?" in body
+
+
+def test_forgot_password_page_instructs_contacting_admin_or_po(client):
+    response = client.get(reverse("accounts:forgot_password"))
+    body = response.content.decode("utf-8")
+
+    assert response.status_code == 200
+    assert "Lupa Kata Sandi" in body
+    assert "Administrator" in body
+    assert "Product Owner" in body
+    assert reverse("accounts:login") in body
+    assert 'name="csrfmiddlewaretoken"' in body
+    assert 'id="identifier"' in body

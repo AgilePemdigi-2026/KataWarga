@@ -1,10 +1,12 @@
 """Views autentikasi dan pengelolaan role KataWarga."""
 
+import unicodedata
+
 from django import forms
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.contrib import messages
-from django.contrib.auth import get_user_model, login, logout
+from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.http import HttpResponseForbidden
@@ -12,7 +14,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.decorators import _get_acting_role
-from accounts.models import User
 from accounts.roles import role_home_url, role_label
 
 User = get_user_model()
@@ -107,15 +108,76 @@ def _safe_next_url(request, next_url):
     return None
 
 
+class LoginAuthenticationForm(AuthenticationForm):
+    """Form login yang menampilkan pesan jelas saat akun belum diaktifkan."""
+
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "inactive": (
+            "Akun Anda belum aktif. Hubungi Product Owner atau "
+            "administrator untuk aktivasi dan penetapan peran."
+        ),
+    }
+
+    def clean(self):
+        username = self.cleaned_data.get("username")
+        password = self.cleaned_data.get("password")
+
+        if username and password:
+            candidate = User._default_manager.filter(
+                **{User.USERNAME_FIELD: username}
+            ).first()
+            if candidate is not None and not candidate.is_active:
+                if candidate.check_password(password):
+                    raise forms.ValidationError(
+                        self.error_messages["inactive"],
+                        code="inactive",
+                    )
+                raise self.get_invalid_login_error()
+
+            self.user_cache = authenticate(
+                self.request, username=username, password=password
+            )
+            if self.user_cache is None:
+                raise self.get_invalid_login_error()
+            self.confirm_login_allowed(self.user_cache)
+
+        return self.cleaned_data
+
+
+class ForgotPasswordForm(forms.Form):
+    """Form bantuan pemulihan akun tanpa enumerasi pengguna."""
+
+    identifier = forms.CharField(
+        required=True,
+        max_length=150,
+        strip=True,
+        label="Username atau email",
+        error_messages={
+            "required": "Masukkan username atau email terdaftar.",
+            "max_length": "Username atau email maksimal 150 karakter.",
+        },
+    )
+
+    def clean_identifier(self):
+        value = self.cleaned_data["identifier"]
+        if any(unicodedata.category(ch) == "Cc" for ch in value):
+            raise forms.ValidationError(
+                "Username atau email mengandung karakter tidak valid."
+            )
+        return value
+
+
 # LOGIN
 def login_view(request):
     if request.user.is_authenticated:
         return redirect(role_home_url(_get_acting_role(request)))
 
-    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    raw_next = request.POST.get("next") or request.GET.get("next") or ""
+    safe_next = _safe_next_url(request, raw_next) or ""
 
     if request.method == "POST":
-        form = AuthenticationForm(request, data=request.POST)
+        form = LoginAuthenticationForm(request, data=request.POST)
 
         if form.is_valid():
             user = form.get_user()
@@ -123,15 +185,53 @@ def login_view(request):
             request.session.pop("acting_role", None)
 
             messages.success(request, "Login berhasil!")
-            target = _safe_next_url(request, next_url) or role_home_url(user.role)
+            target = safe_next or role_home_url(user.role)
             return redirect(target)
     else:
-        form = AuthenticationForm()
+        form = LoginAuthenticationForm(request)
 
     return render(
         request,
         "accounts/login.html",
-        {"form": form, "next": next_url},
+        {"form": form, "next": safe_next},
+    )
+
+
+# LUPA KATA SANDI
+def forgot_password_view(request):
+    if request.user.is_authenticated:
+        return redirect(role_home_url(_get_acting_role(request)))
+
+    if request.method == "POST":
+        form = ForgotPasswordForm(request.POST)
+        if form.is_valid():
+            return render(
+                request,
+                "accounts/forgot_password.html",
+                {
+                    "form": form,
+                    "submitted": True,
+                    "submitted_identifier": form.cleaned_data["identifier"],
+                },
+            )
+        return render(
+            request,
+            "accounts/forgot_password.html",
+            {
+                "form": form,
+                "submitted": False,
+                "submitted_identifier": "",
+            },
+        )
+
+    return render(
+        request,
+        "accounts/forgot_password.html",
+        {
+            "form": ForgotPasswordForm(),
+            "submitted": False,
+            "submitted_identifier": "",
+        },
     )
 
 
@@ -399,7 +499,6 @@ def toggle_active_view(request, pk):
         f"Akun '{target_user.username}' berhasil {status}."
     )
     return redirect("accounts:kelola_role")
-
 
 
 # SWITCH ROLE (KHUSUS DEVELOPMENT)

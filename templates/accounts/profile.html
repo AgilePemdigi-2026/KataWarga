@@ -7,34 +7,36 @@
 
     <header class="kw-page-head" style="margin-bottom:0">
         <div>
-            <p class="kw-eyebrow">Akun</p>
             <h1 class="kw-title">Profil Saya</h1>
             <p class="kw-subtitle">
                 Informasi identitas, peran efektif, dan kontak akun KataWarga Anda.
             </p>
         </div>
         <div class="kw-actions">
-            <a class="kw-btn kw-btn--secondary" href="{% url 'accounts:settings' %}">
+            <a class="kw-btn kw-btn--secondary kw-nowrap" href="{% url 'accounts:settings' %}">
                 <svg aria-hidden="true"><use href="#icon-settings"></use></svg>
                 Pengaturan tampilan
             </a>
-            <a class="kw-btn kw-btn--primary" href="{% url 'dashboard:overview' %}">
+            <a class="kw-btn kw-btn--ghost kw-nowrap" href="{% url 'dashboard:overview' %}">
                 <svg aria-hidden="true"><use href="#icon-dashboard"></use></svg>
                 Dashboard
             </a>
         </div>
     </header>
 
-    <section class="kw-card kw-profile-hero">
+    <section class="kw-profile-hero" aria-label="Ringkasan identitas akun">
         <div class="kw-profile-hero__identity">
             <span class="kw-avatar kw-avatar--lg" aria-hidden="true">{{ request.user.username|slice:":1"|upper }}</span>
             <div style="min-width:0">
                 <h2 class="kw-profile-hero__name">{{ request.user.username }}</h2>
                 <p class="kw-profile-hero__meta">{{ request.user.email|default:"Email belum diisi" }}</p>
-                <div class="kw-inline" style="margin-top:7px">
+                <div class="kw-inline" style="margin-top:8px">
                     <span class="kw-badge kw-badge--accent">{{ acting_role_label }}</span>
                     {% if is_simulating_role %}
-                    <span class="kw-badge kw-badge--warning">Mode simulasi</span>
+                    <span class="kw-badge kw-badge--warning">
+                        <span class="kw-status-dot" aria-hidden="true"></span>
+                        Mode simulasi
+                    </span>
                     {% endif %}
                 </div>
             </div>
@@ -42,7 +44,7 @@
         <div class="kw-actions">
             <span class="kw-chip">
                 <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
-                Bergabung {{ request.user.date_joined|date:"d M Y" }}
+                Bergabung <span class="kw-mono">{{ request.user.date_joined|date:"d M Y" }}</span>
             </span>
         </div>
     </section>
@@ -51,16 +53,19 @@
         <div class="kw-stack">
             <section class="kw-card">
                 <div class="kw-card__head">
-                    <h2 class="kw-card__title">Kontak akun</h2>
+                    <div>
+                        <h2 class="kw-card__title">Kontak akun</h2>
+                        <p class="kw-card__desc">Perbarui alamat email yang terhubung dengan akun Anda.</p>
+                    </div>
                 </div>
                 <div class="kw-card__body">
-                    <form method="post" action="{% url 'accounts:profile' %}" class="kw-stack" style="gap:14px">
+                    <form method="post" action="{% url 'accounts:profile' %}" class="kw-stack" style="gap:16px">
                         {% csrf_token %}
                         <div class="kw-form-grid kw-form-grid--2">
                             <div>
                                 <label class="kw-label" for="username">Username</label>
                                 <input class="kw-input" id="username" type="text" value="{{ request.user.username }}" disabled aria-describedby="username-help">
-                                <p class="kw-help" id="username-help">Hubungi Requirements Engineer atau administrator untuk perubahan username.</p>
+                                <p class="kw-help" id="username-help">Hubungi Product Owner atau administrator untuk perubahan username.</p>
                             </div>
                             <div>
                                 <label class="kw-label" for="email">Email</label>
@@ -72,10 +77,10 @@
                                     value="{{ form.email.value|default_if_none:'' }}"
                                     required
                                     autocomplete="email"
-                                    aria-describedby="email-help"
+                                    {% if form.email.errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}
                                 >
                                 {% if form.email.errors %}
-                                <p class="kw-help" style="color:var(--kw-danger-text)" role="alert">{{ form.email.errors.0 }}</p>
+                                <p class="kw-help" id="email-error" style="color:var(--kw-danger-text)" role="alert">{{ form.email.errors.0 }}</p>
                                 {% else %}
                                 <p class="kw-help" id="email-help">Gunakan email aktif yang Anda kendalikan.</p>
                                 {% endif %}
@@ -91,7 +96,6 @@
                     </form>
                 </div>
             </section>
-
         </div>
 
         <aside class="kw-stack">
@@ -99,24 +103,44 @@
                 <div class="kw-card__head">
                     <h2 class="kw-card__title">Hak akses peran</h2>
                 </div>
-                <div class="kw-card__body kw-stack" style="gap:8px">
+                <div class="kw-card__body kw-stack" style="gap:10px">
                     <div class="kw-role-card">
-                        <strong>Requirements Engineer</strong>
-                        <p>Menjalankan pipeline, menyusun user story, dan mengelola akses role.</p>
+                        <div class="kw-between" style="gap:8px">
+                            <strong>Product Owner</strong>
+                            {% if acting_role == 'PRODUCT_OWNER' %}
+                            <span class="kw-status-dot-label kw-status-dot-label--accent" style="font-size:12px">Aktif</span>
+                            {% endif %}
+                        </div>
+                        <p>Menyetujui atau mengabaikan User Story sebelum masuk Sprint Backlog serta mengelola akses role pengguna.</p>
                     </div>
                     <div class="kw-role-card">
-                        <strong>Analyst</strong>
-                        <p>Memvalidasi hasil ekstraksi Who-What-Why dan menyetujui cluster.</p>
+                        <div class="kw-between" style="gap:8px">
+                            <strong>Requirements Engineer</strong>
+                            {% if acting_role == 'REQUIREMENTS_ENGINEER' %}
+                            <span class="kw-status-dot-label kw-status-dot-label--accent" style="font-size:12px">Aktif</span>
+                            {% endif %}
+                        </div>
+                        <p>Menjalankan pipeline ekstraksi, mengelola cluster, serta menyusun dan memprioritaskan User Story.</p>
                     </div>
                     <div class="kw-role-card">
-                        <strong>Product Owner</strong>
-                        <p>Menyetujui atau mengabaikan user story sebelum masuk Sprint Backlog.</p>
+                        <div class="kw-between" style="gap:8px">
+                            <strong>Analyst</strong>
+                            {% if acting_role == 'ANALYST' %}
+                            <span class="kw-status-dot-label kw-status-dot-label--accent" style="font-size:12px">Aktif</span>
+                            {% endif %}
+                        </div>
+                        <p>Memvalidasi hasil ekstraksi Who-What-Why serta menyetujui atau menolak cluster.</p>
                     </div>
                     <div class="kw-role-card">
-                        <strong>Tim Developer</strong>
+                        <div class="kw-between" style="gap:8px">
+                            <strong>Tim Developer</strong>
+                            {% if acting_role == 'TIM_DEVELOPER' %}
+                            <span class="kw-status-dot-label kw-status-dot-label--accent" style="font-size:12px">Aktif</span>
+                            {% endif %}
+                        </div>
                         <p>Mengerjakan item Sprint Backlog dan menandainya selesai.</p>
                     </div>
-                    <p class="kw-help">Peran diubah oleh Requirements Engineer atau administrator melalui Kelola Akses Role.</p>
+                    <p class="kw-help" style="margin-top:2px">Peran diubah oleh Product Owner atau administrator melalui Kelola Akses Role.</p>
                 </div>
             </section>
 

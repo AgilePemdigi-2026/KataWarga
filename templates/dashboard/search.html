@@ -2,124 +2,458 @@
 
 {% block title %}Pencarian{% if query %} “{{ query }}”{% endif %} — KataWarga{% endblock %}
 
+{% block extra_head %}
+<style>
+    /* Suppress native WebKit search clear icon so custom Airbnb clear button never doubles */
+    .kw-airbnb-bar__input::-webkit-search-cancel-button,
+    .kw-airbnb-bar__input::-webkit-search-decoration {
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
+    .kw-airbnb-scope-value {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        color: var(--kw-text);
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.35;
+    }
+
+    .kw-airbnb-scope-value::before {
+        width: 6px;
+        height: 6px;
+        border-radius: var(--kw-radius-pill);
+        background: var(--kw-accent);
+        flex: 0 0 auto;
+        content: "";
+    }
+
+    @media (max-width: 859px) {
+        .kw-airbnb-bar__seg + .kw-airbnb-bar__seg {
+            border-top: 1px solid var(--kw-border-soft);
+            border-radius: 0;
+            padding-top: 10px;
+        }
+
+        .kw-airbnb-bar__actions {
+            padding-top: 6px;
+        }
+
+        .kw-airbnb-bar__submit {
+            width: 100%;
+        }
+    }
+
+    .kw-category-bar__meta {
+        flex: 0 0 auto;
+        padding-bottom: 6px;
+        color: var(--kw-muted);
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .kw-category-pill svg {
+        width: 14px;
+        height: 14px;
+        flex: 0 0 auto;
+        color: var(--kw-muted-2);
+    }
+
+    .kw-category-pill.is-active svg {
+        color: var(--kw-accent-soft);
+    }
+
+    .kw-category-pill--static {
+        cursor: default;
+    }
+
+    .kw-category-pill--static:hover {
+        color: var(--kw-muted);
+    }
+
+    .kw-category-pill--static.is-active:hover {
+        color: var(--kw-text);
+    }
+
+    /* Suggested query chips (Zero dead-end Search UX) */
+    .kw-suggest-block {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin-top: 18px;
+        width: 100%;
+        max-width: 560px;
+    }
+
+    .kw-suggest-label {
+        margin: 0;
+        color: var(--kw-muted);
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    .kw-suggest-chips {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .kw-suggest-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 34px;
+        border: 1px solid var(--kw-border);
+        border-radius: var(--kw-radius-pill);
+        background: var(--kw-surface);
+        padding: 5px 13px;
+        color: var(--kw-text-2);
+        font-size: 13px;
+        font-weight: 500;
+        transition:
+            border-color var(--kw-dur-fast) var(--kw-ease),
+            background var(--kw-dur-fast) var(--kw-ease),
+            color var(--kw-dur-fast) var(--kw-ease);
+    }
+
+    .kw-suggest-chip svg {
+        width: 13px;
+        height: 13px;
+        color: var(--kw-muted-2);
+        flex: 0 0 auto;
+    }
+
+    .kw-suggest-chip:hover,
+    .kw-suggest-chip:focus-visible {
+        border-color: var(--kw-accent-border);
+        background: var(--kw-accent-tint);
+        color: var(--kw-accent-text);
+    }
+
+    .kw-suggest-chip:hover svg,
+    .kw-suggest-chip:focus-visible svg {
+        color: var(--kw-accent-soft);
+    }
+
+    /* Flat Notion result list grouping */
+    .kw-search-group {
+        scroll-margin-top: calc(var(--kw-topbar-h) + 20px);
+    }
+
+    .kw-search-list {
+        padding: 8px;
+    }
+
+    .kw-search-row {
+        align-items: center;
+        border-radius: var(--kw-radius-sm);
+        padding: 12px;
+        border-bottom: 1px solid var(--kw-border-soft);
+    }
+
+    .kw-search-row:hover,
+    .kw-search-row:focus-visible {
+        background: var(--kw-surface-hover);
+    }
+
+    .kw-search-row__meta {
+        display: inline-flex;
+        align-items: center;
+        margin-top: 6px;
+        color: var(--kw-muted);
+        font-family: var(--kw-font-mono);
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .kw-search-row__chevron {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 auto;
+        color: var(--kw-muted-2);
+        transition:
+            transform var(--kw-dur-fast) var(--kw-ease),
+            color var(--kw-dur-fast) var(--kw-ease);
+    }
+
+    .kw-search-row:hover .kw-search-row__chevron,
+    .kw-search-row:focus-visible .kw-search-row__chevron {
+        color: var(--kw-text-2);
+        transform: translateX(2px);
+    }
+
+    .kw-search-more {
+        margin: 0;
+        border-top: 1px solid var(--kw-border-soft);
+        padding: 10px 12px 6px;
+        color: var(--kw-muted);
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .kw-suggest-chip,
+        .kw-search-row__chevron {
+            transition: none !important;
+        }
+
+        .kw-search-row:hover .kw-search-row__chevron,
+        .kw-search-row:focus-visible .kw-search-row__chevron {
+            transform: none !important;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="kw-stack" style="gap:18px">
 
+    <!-- CLEAN PENTAGRAM HEADER -->
     <header class="kw-page-head" style="margin-bottom:0">
         <div>
-            <p class="kw-eyebrow">Pencarian global</p>
             <h1 class="kw-title">Temukan data KataWarga</h1>
             <p class="kw-subtitle">
-                Hasil dibatasi otomatis sesuai peran efektif
-                <strong class="kw-accent">{{ effective_role_label }}</strong>,
-                sehingga Anda hanya melihat data yang memang boleh diakses.
+                Pencarian dibatasi otomatis sesuai peran efektif
+                <strong class="kw-text">{{ effective_role_label }}</strong>
+                agar Anda hanya melihat data yang relevan dan berhak diakses.
             </p>
-        </div>
-        <div class="kw-actions">
-            {% if is_re or is_analyst %}
-            <span class="kw-badge kw-badge--info">Ulasan &amp; cluster</span>
-            {% endif %}
-            {% if is_re or is_po or is_developer %}
-            <span class="kw-badge kw-badge--accent">User Story</span>
-            {% endif %}
-            {% if is_po or is_developer %}
-            <span class="kw-badge kw-badge--success">Sprint Backlog</span>
-            {% endif %}
         </div>
     </header>
 
-    <section class="kw-search-hero">
-        <form class="kw-search-hero__form" method="get" action="{% url 'dashboard:search' %}" role="search">
-            <label class="kw-sr-only" for="search-page-input">Kata kunci pencarian</label>
-            <input
-                class="kw-input"
-                id="search-page-input"
-                type="search"
-                name="q"
-                value="{{ query }}"
-                placeholder="Contoh: gagal login, notifikasi, pengguna aplikasi…"
-                maxlength="120"
-                autofocus
-                autocomplete="off"
-            >
-            <button class="kw-btn kw-btn--primary" type="submit">
-                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
-                Cari
-            </button>
-        </form>
-        <p class="kw-help" style="margin:0">
-            Minimal 2 karakter. Pencarian memeriksa teks ulasan, nama cluster,
-            kalimat user story, dan item Sprint Backlog yang relevan.
-        </p>
-    </section>
+    <!-- AIRBNB SEGMENTED SEARCH PILL -->
+    <form
+        class="kw-airbnb-bar"
+        method="get"
+        action="{% url 'dashboard:search' %}"
+        role="search"
+        aria-label="Pencarian global KataWarga"
+        data-airbnb-bar
+    >
+        <div class="kw-airbnb-bar__seg kw-airbnb-bar__seg--grow">
+            <label class="kw-airbnb-bar__label" for="search-page-input">Kata kunci</label>
+            <div class="kw-airbnb-bar__control">
+                <input
+                    class="kw-airbnb-bar__input"
+                    id="search-page-input"
+                    type="search"
+                    name="q"
+                    value="{{ query }}"
+                    placeholder="Contoh: gagal login, NPWP, vaksin, OTP, notifikasi…"
+                    maxlength="120"
+                    autofocus
+                    autocomplete="off"
+                >
+                <button
+                    class="kw-airbnb-bar__clear"
+                    type="button"
+                    data-airbnb-clear="#search-page-input"
+                    aria-label="Hapus kata kunci"
+                    title="Hapus kata kunci"
+                    {% if not query %}hidden{% endif %}
+                >
+                    <svg aria-hidden="true"><use href="#icon-close"></use></svg>
+                </button>
+            </div>
+        </div>
 
+        <div class="kw-airbnb-bar__seg">
+            <span class="kw-airbnb-bar__label">Cakupan peran</span>
+            <div class="kw-airbnb-bar__control">
+                <span class="kw-airbnb-scope-value kw-truncate" title="{{ effective_role_label }}">
+                    {{ effective_role_label }}
+                </span>
+            </div>
+        </div>
+
+        <div class="kw-airbnb-bar__actions">
+            <button class="kw-airbnb-bar__submit" type="submit">
+                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                <span>Cari</span>
+            </button>
+        </div>
+    </form>
+
+    <!-- QUICK SCOPE & CATEGORY RAIL -->
+    <div class="kw-category-bar">
+        <nav class="kw-category-rail" aria-label="Cakupan kategori pencarian">
+            {% if searched and groups %}
+            <a class="kw-category-pill is-active" href="#search-results-top">
+                <span>Semua hasil</span>
+                <span class="kw-category-pill__count">{{ total }}</span>
+            </a>
+            {% for group in groups %}
+            <a class="kw-category-pill" href="#group-{{ group.key }}">
+                <svg aria-hidden="true"><use href="#{{ group.icon }}"></use></svg>
+                <span>{{ group.label }}</span>
+                <span class="kw-category-pill__count">{{ group.total }}</span>
+            </a>
+            {% endfor %}
+            {% else %}
+            <span class="kw-category-pill kw-category-pill--static is-active">
+                <span>Cakupan aktif</span>
+            </span>
+            {% if is_re or is_analyst %}
+            <span class="kw-category-pill kw-category-pill--static">
+                <svg aria-hidden="true"><use href="#icon-clustering"></use></svg>
+                <span>Ulasan &amp; Cluster</span>
+            </span>
+            {% endif %}
+            {% if is_re or is_po or is_developer %}
+            <span class="kw-category-pill kw-category-pill--static">
+                <svg aria-hidden="true"><use href="#icon-stories"></use></svg>
+                <span>User Story</span>
+            </span>
+            {% endif %}
+            {% if is_po or is_developer %}
+            <span class="kw-category-pill kw-category-pill--static">
+                <svg aria-hidden="true"><use href="#icon-backlog"></use></svg>
+                <span>Sprint Backlog</span>
+            </span>
+            {% endif %}
+            {% endif %}
+        </nav>
+
+        <div class="kw-category-bar__meta">
+            {% if query %}
+            <a class="kw-btn kw-btn--ghost kw-btn--xs" href="{% url 'dashboard:search' %}">
+                Bersihkan pencarian
+            </a>
+            {% else %}
+            <span>Minimal 2 karakter</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- SEARCH STATES & RESULTS -->
     {% if not searched %}
     <section class="kw-card">
         <div class="kw-card__body">
-            <div class="kw-empty">
-                <span class="kw-empty__icon"><svg aria-hidden="true"><use href="#icon-search"></use></svg></span>
+            <div class="kw-empty kw-empty--plain">
+                <span class="kw-empty__icon">
+                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                </span>
                 <h2 class="kw-empty__title">
                     {% if query %}Kata kunci terlalu pendek{% else %}Mulai pencarian{% endif %}
                 </h2>
                 <p class="kw-empty__text">
                     {% if query %}
-                    Masukkan minimal 2 karakter agar hasil pencarian relevan.
+                    Masukkan minimal 2 karakter agar hasil pencarian relevan pada data yang Anda akses.
                     {% else %}
-                    Ketik kata kunci pada kolom di atas.
+                    Ketik kata kunci pada kolom di atas untuk menelusuri ulasan, topik cluster,
+                    kalimat user story, atau item Sprint Backlog sesuai peran Anda.
                     {% endif %}
                 </p>
+
+                <div class="kw-suggest-block">
+                    <p class="kw-suggest-label">Coba kata kunci populer:</p>
+                    <ul class="kw-suggest-chips" aria-label="Saran kata kunci pencarian">
+                        <li>
+                            <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=gagal+login">
+                                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                <span>gagal login</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=NPWP">
+                                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                <span>NPWP</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=vaksin">
+                                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                <span>vaksin</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=OTP">
+                                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                <span>OTP</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=notifikasi">
+                                <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                <span>notifikasi</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </div>
     </section>
 
     {% else %}
         {% if groups %}
-        <div class="kw-between">
+        <div class="kw-between" id="search-results-top">
             <div>
-                <h2 class="kw-section-title">{{ total }} hasil untuk “{{ query }}”</h2>
+                <h2 class="kw-section-title">
+                    <span class="kw-tabular">{{ total }}</span> hasil untuk “{{ query }}”
+                </h2>
                 <p class="kw-section-desc">Menampilkan maksimal 6 hasil teratas per kategori.</p>
             </div>
-            <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'dashboard:search' %}">Bersihkan pencarian</a>
+            <div class="kw-inline" aria-label="Kategori cakupan peran">
+                {% if is_re or is_analyst %}
+                <span class="kw-status-dot-label kw-status-dot-label--info">Ulasan &amp; Cluster</span>
+                {% endif %}
+                {% if is_re or is_po or is_developer %}
+                <span class="kw-status-dot-label kw-status-dot-label--accent">User Story</span>
+                {% endif %}
+                {% if is_po or is_developer %}
+                <span class="kw-status-dot-label kw-status-dot-label--success">Sprint Backlog</span>
+                {% endif %}
+            </div>
         </div>
 
         {% for group in groups %}
-        <section class="kw-card">
+        <section class="kw-card kw-search-group" id="group-{{ group.key }}">
             <div class="kw-card__head">
                 <div class="kw-inline">
-                    <span class="kw-search-result__icon">
-                        <svg aria-hidden="true"><use href="#{{ group.icon }}"></use></svg>
+                    <span class="kw-search-result__icon" aria-hidden="true">
+                        <svg><use href="#{{ group.icon }}"></use></svg>
                     </span>
                     <div>
                         <h2 class="kw-card__title">{{ group.label }}</h2>
-                        <p class="kw-card__desc">{{ group.total }} hasil ditemukan</p>
+                        <p class="kw-card__desc">
+                            <span class="kw-tabular">{{ group.total }}</span> hasil ditemukan
+                        </p>
                     </div>
                 </div>
                 {% if group.key == 'reviews' %}
-                <a class="kw-btn kw-btn--ghost kw-btn--xs" href="{% url 'extraction:pipeline' %}?q={{ query|urlencode }}">
+                <a class="kw-btn kw-btn--secondary kw-btn--xs" href="{% url 'extraction:pipeline' %}?q={{ query|urlencode }}">
                     Buka pipeline
                     <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
                 </a>
                 {% endif %}
             </div>
-            <div class="kw-card__body" style="padding-block:4px">
+            <div class="kw-card__body kw-search-list">
                 {% for item in group.items %}
-                <a class="kw-search-result" href="{{ item.url }}">
+                <a class="kw-search-result kw-search-row" href="{{ item.url }}">
                     <span class="kw-search-result__icon" aria-hidden="true">
                         <svg><use href="#{{ item.icon }}"></use></svg>
                     </span>
                     <span style="min-width:0;flex:1">
                         <span class="kw-search-result__title" style="display:block">{{ item.title }}</span>
                         <span class="kw-search-result__snippet" style="display:block">{{ item.snippet }}</span>
-                        <span class="kw-chip" style="margin-top:5px">{{ item.meta }}</span>
+                        <span class="kw-search-row__meta">{{ item.meta }}</span>
                     </span>
-                    <svg aria-hidden="true" width="14" height="14" style="color:var(--kw-muted-2);flex:0 0 auto;margin-top:8px">
-                        <use href="#icon-arrow-right"></use>
+                    <svg class="kw-search-row__chevron" aria-hidden="true">
+                        <use href="#icon-chevron-right"></use>
                     </svg>
                 </a>
                 {% endfor %}
                 {% if group.total > 6 %}
-                <p class="kw-help" style="padding:8px 2px 10px">
-                    {{ group.total|add:"-6" }} hasil lainnya tidak ditampilkan. Persempit kata kunci untuk melihat hasil yang lebih spesifik.
+                <p class="kw-search-more">
+                    <span class="kw-tabular">{{ group.total|add:"-6" }}</span> hasil lainnya tidak ditampilkan.
+                    Persempit kata kunci untuk melihat hasil yang lebih spesifik.
                 </p>
                 {% endif %}
             </div>
@@ -129,17 +463,61 @@
         {% else %}
         <section class="kw-card">
             <div class="kw-card__body">
-                <div class="kw-empty">
-                    <span class="kw-empty__icon"><svg aria-hidden="true"><use href="#icon-inbox"></use></svg></span>
+                <div class="kw-empty kw-empty--plain">
+                    <span class="kw-empty__icon">
+                        <svg aria-hidden="true"><use href="#icon-inbox"></use></svg>
+                    </span>
                     <h2 class="kw-empty__title">Tidak ada hasil untuk “{{ query }}”</h2>
                     <p class="kw-empty__text">
                         Coba kata kunci lain, periksa ejaan, atau gunakan istilah yang
                         muncul pada ulasan, cluster, atau user story. Peran efektif Anda
                         ({{ effective_role_label }}) juga membatasi cakupan pencarian.
                     </p>
-                    <a class="kw-btn kw-btn--secondary kw-btn--sm kw-empty__action" href="{% url 'dashboard:overview' %}">
-                        Kembali ke Dashboard
-                    </a>
+
+                    <div class="kw-suggest-block">
+                        <p class="kw-suggest-label">Coba pencarian dengan kata kunci berikut:</p>
+                        <ul class="kw-suggest-chips" aria-label="Saran kata kunci alternatif">
+                            <li>
+                                <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=gagal+login">
+                                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                    <span>gagal login</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=NPWP">
+                                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                    <span>NPWP</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=vaksin">
+                                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                    <span>vaksin</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=OTP">
+                                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                    <span>OTP</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="kw-suggest-chip" href="{% url 'dashboard:search' %}?q=notifikasi">
+                                    <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+                                    <span>notifikasi</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="kw-inline kw-empty__action">
+                        <a class="kw-btn kw-btn--secondary kw-btn--sm" href="{% url 'dashboard:search' %}">
+                            Reset kata kunci
+                        </a>
+                        <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'dashboard:overview' %}">
+                            Kembali ke Dashboard
+                        </a>
+                    </div>
                 </div>
             </div>
         </section>

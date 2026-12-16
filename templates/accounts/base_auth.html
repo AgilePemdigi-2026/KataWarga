@@ -1,0 +1,75 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}KataWarga{% endblock %}</title>
+    <script>
+        (function () {
+            try {
+                var theme = window.localStorage.getItem('kw-theme');
+                var root = document.documentElement;
+                root.classList.remove('light', 'dark');
+                root.classList.add(theme === 'light' ? 'light' : 'dark');
+            } catch (error) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+    <meta name="theme-color" content="#0E0D12">
+    <meta name="description" content="{% block meta_description %}Workspace pengelolaan ulasan dan user story KataWarga.{% endblock %}">
+    <link rel="icon" type="image/png" sizes="64x64" href="{% static 'images/favicon.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'images/apple-touch-icon.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="kw-auth-body">
+<a class="kw-skip-link" href="#auth-card">Lewati ke formulir autentikasi</a>
+<div class="kw-auth-glass__bg" aria-hidden="true"></div>
+<div class="kw-auth-glass__veil" aria-hidden="true"></div>
+
+<main class="kw-auth-split">
+    <section class="kw-auth-stage" aria-label="Ringkasan KataWarga">
+        <div class="kw-auth-stage__inner">
+            <div class="kw-auth-stage__brand">
+                <img class="kw-logo-dark" src="{% static 'images/Logo KataWarga.svg' %}" alt="KataWarga" width="172" height="48">
+                <img class="kw-logo-light" src="{% static 'images/Logo KataWargab.svg' %}" alt="KataWarga" width="172" height="48">
+            </div>
+            <div>
+                <h2 class="kw-auth-stage__headline">{% block stage_headline %}Ubah suara warga menjadi <em>prioritas produk</em>.{% endblock %}</h2>
+                <p class="kw-auth-stage__lead">{% block stage_lead %}Saring ulasan aplikasi secara objektif, validasi kebutuhan inti pengguna, dan arahkan sprint tim dari satu ruang kerja terstruktur.{% endblock %}</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="kw-auth-form-pane" aria-labelledby="{% block card_aria_labelledby %}auth-heading{% endblock %}">
+        <button class="kw-iconbtn kw-auth__theme" type="button" data-theme-toggle aria-label="Aktifkan mode terang" title="Mode terang" aria-pressed="false">
+            <svg class="kw-theme-icon kw-theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+            </svg>
+            <svg class="kw-theme-icon kw-theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+            </svg>
+        </button>
+
+        <header class="kw-auth-mobile-header">
+            <div class="kw-auth-mobile-header__brand">
+                <img class="kw-logo-dark" src="{% static 'images/Logo KataWarga.svg' %}" alt="KataWarga" width="176" height="50">
+                <img class="kw-logo-light" src="{% static 'images/Logo KataWargab.svg' %}" alt="KataWarga" width="176" height="50">
+            </div>
+            <p class="kw-auth-mobile-header__summary">{% block mobile_summary %}Ubah suara warga menjadi <em>prioritas produk</em> dari satu ruang kerja terstruktur.{% endblock %}</p>
+        </header>
+
+        <div class="kw-auth-card" id="auth-card" tabindex="-1">
+            {% block auth_card %}{% endblock %}
+        </div>
+
+        <p class="kw-auth__legal">{% block auth_legal %}{% endblock %}</p>
+    </section>
+</main>
+<script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

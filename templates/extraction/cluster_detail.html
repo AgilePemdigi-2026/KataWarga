@@ -10,140 +10,144 @@
             <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
             Clustering
         </a>
-        <span>/</span>
-        <span class="kw-text">Cluster #{{ cluster.pk }}</span>
+        <span aria-hidden="true">/</span>
+        <span class="kw-text kw-mono">Cluster #{{ cluster.pk }}</span>
     </nav>
 
     <!-- ==================================================================
          HEADER CLUSTER
          ================================================================== -->
-    <section class="kw-card kw-cluster-card">
+    <header class="kw-card kw-cluster-card">
         <div class="kw-card__head kw-cluster-card__head" style="align-items:flex-start">
             <div style="min-width:0">
                 <p class="kw-eyebrow">Detail Cluster dan Komentar</p>
-                <h1 class="kw-title" style="font-size:22px;margin-top:2px">{{ cluster.nama_topik }}</h1>
-                <p class="kw-help" style="margin-top:4px">
-                    Cluster #{{ cluster.pk }} · Dibuat {{ cluster.tanggal_dibuat|date:"d M Y H:i" }}
-                </p>
-                <div class="kw-inline" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+                <h1 class="kw-title" style="font-size:clamp(1.3rem, 2vw, 1.65rem);margin-top:2px">{{ cluster.nama_topik }}</h1>
+                <div class="kw-inline kw-mt-2" style="gap:8px 12px;flex-wrap:wrap">
                     {% with app=cluster.aplikasi_efektif %}
                     {% if app %}
                     {% include 'partials/_app_badge.html' with app=app %}
                     {% endif %}
                     {% endwith %}
                     {% include 'extraction/partials/_jenis_cluster.html' with cluster=cluster %}
+                    <span class="kw-mono kw-text-xs kw-muted">Cluster #{{ cluster.pk }} &middot; Dibuat {{ cluster.tanggal_dibuat|date:"d M Y, H:i" }}</span>
                 </div>
             </div>
-            <span class="kw-badge {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-badge--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-badge--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-badge--accent{% else %}kw-badge--neutral{% endif %}">
-                <span class="kw-status-dot"></span>
+            <span class="kw-status-dot-label {% if cluster.status_cluster == 'MENUNGGU_VALIDASI' %}kw-status-dot-label--warning{% elif cluster.status_cluster == 'TERVALIDASI' %}kw-status-dot-label--success{% elif cluster.status_cluster == 'SIGNIFIKAN' %}kw-status-dot-label--accent{% else %}kw-status-dot-label--neutral{% endif %}">
                 {{ cluster.get_status_cluster_display }}
             </span>
         </div>
+    </header>
 
-        <div class="kw-card__body kw-stack">
-            <div class="kw-grid kw-grid--4" style="gap:10px">
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value kw-tabular">{{ cluster.jumlah_anggota }}</p>
-                    <p class="kw-mini-stat__label">Ulasan Anggota</p>
-                </div>
-                <div class="kw-mini-stat" style="border-color:var(--kw-accent-border)">
-                    <p class="kw-mini-stat__value kw-tabular" style="color:var(--kw-accent-text)">{{ cluster.skor_signifikansi }}</p>
-                    <p class="kw-mini-stat__label">Skor Signifikansi</p>
-                </div>
-                <div class="kw-mini-stat">
-                    <p class="kw-mini-stat__value kw-tabular">{{ anggota|length }}</p>
-                    <p class="kw-mini-stat__label">Baris Ekstraksi</p>
-                </div>
-                <div class="kw-mini-stat" style="border-color:{% if story %}var(--kw-success-border){% else %}var(--kw-border){% endif %}">
-                    <p class="kw-mini-stat__value" style="font-size:13px;color:{% if story %}var(--kw-success-text){% else %}var(--kw-muted){% endif %}">
-                        {% if story %}Sudah tersusun{% else %}Belum tersusun{% endif %}
-                    </p>
-                    <p class="kw-mini-stat__label">User Story</p>
-                </div>
+    <!-- ==================================================================
+         NOTION 4-CELL INLINE METRIC STRIP (Calm, No Arbitrary Accent Borders)
+         ================================================================== -->
+    <section class="kw-metric-strip" aria-label="Ringkasan metrik cluster">
+        <div class="kw-metric-cell">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Ulasan Anggota</span>
             </div>
-
-            {% if story %}
-            <div class="kw-cluster-story">
-                <p class="kw-cluster-story__label">User Story terkait</p>
-                <p class="kw-cluster-story__text">{{ story.kalimat }}</p>
-                <div class="kw-inline" style="gap:6px;flex-wrap:wrap;margin-top:8px">
-                    <span class="kw-badge {% if story.status_persetujuan == 'DISETUJUI' %}kw-badge--success{% elif story.status_persetujuan == 'DIABAIKAN' %}kw-badge--neutral{% else %}kw-badge--info{% endif %}">
-                        {{ story.get_status_persetujuan_display }}
-                    </span>
-                    <span class="kw-badge {% if story.kategori_prioritas == 'TINGGI' %}kw-badge--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-badge--warning{% else %}kw-badge--success{% endif %}">
-                        Prioritas {{ story.get_kategori_prioritas_display }}
-                    </span>
-                    {% if story.sudah_disunting %}
-                    <span class="kw-badge kw-badge--accent">
-                        <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
-                        Edited
-                    </span>
-                    {% endif %}
-                    {% if is_re or is_po or is_developer %}
-                    <a class="kw-btn kw-btn--secondary kw-btn--xs" href="{% url 'stories:detail' story.pk %}">
-                        Lihat detail User Story
-                        <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-                    </a>
-                    {% endif %}
-                </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ cluster.jumlah_anggota }}</p>
+        </div>
+        <div class="kw-metric-cell">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Skor Signifikansi</span>
             </div>
-            {% endif %}
-
-            {% if can_compose %}
-            <div class="kw-banner">
-                <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
-                <div class="kw-between" style="flex:1;gap:10px;flex-wrap:wrap">
-                    <p style="margin:0">Cluster sudah tervalidasi Analyst dan siap disusun menjadi User Story.</p>
-                    <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'stories:susun' %}">Susun User Story</a>
-                </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ cluster.skor_signifikansi }}</p>
+        </div>
+        <div class="kw-metric-cell">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">Baris Ekstraksi</span>
             </div>
-            {% endif %}
-
-            {% if can_validate %}
-            <div class="kw-decision-bar">
-                <div style="min-width:0">
-                    <p class="kw-label" style="margin:0">Keputusan validasi cluster</p>
-                    <p class="kw-help" style="margin:4px 0 0;max-width:56ch">
-                        Periksa seluruh komentar di bawah sebelum mengambil keputusan. Menolak cluster
-                        akan menandai hasil ekstraksi terkait sebagai dihapus.
-                    </p>
-                </div>
-                <div class="kw-decision-actions">
-                    <form method="post" action="{% url 'extraction:tolak_cluster' cluster.pk %}" data-confirm="Apakah Anda yakin ingin menolak cluster ini?">
-                        {% csrf_token %}
-                        <button class="kw-btn kw-btn--danger" type="submit">
-                            <svg aria-hidden="true"><use href="#icon-x"></use></svg>
-                            Tolak (Dihapus)
-                        </button>
-                    </form>
-                    <form method="post" action="{% url 'extraction:setujui_cluster' cluster.pk %}">
-                        {% csrf_token %}
-                        <button class="kw-btn kw-btn--success" type="submit">
-                            <svg aria-hidden="true"><use href="#icon-check"></use></svg>
-                            Setujui Cluster (Tervalidasi)
-                        </button>
-                    </form>
-                </div>
+            <p class="kw-metric-cell__value kw-tabular">{{ anggota|length }}</p>
+        </div>
+        <div class="kw-metric-cell {% if story %}kw-metric-cell--success{% endif %}">
+            <div class="kw-metric-cell__head">
+                <span class="kw-metric-cell__label">User Story</span>
+                {% if story %}<span class="kw-metric-cell__dot" aria-hidden="true"></span>{% endif %}
             </div>
-            {% elif is_analyst and cluster.status_cluster == 'MENUNGGU_VALIDASI' %}
-            <p class="kw-help" style="margin:0;color:var(--kw-warning-text)">
-                Cluster ini masih menunggu validasi Analyst.
-            </p>
-            {% elif is_re and cluster.status_cluster == 'MENUNGGU_VALIDASI' %}
-            <div class="kw-banner kw-banner--warning">
-                <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
-                <p style="margin:0">
-                    <strong>Mode monitoring:</strong> validasi cluster hanya dapat dilakukan Analyst.
-                </p>
+            <div style="margin-top:8px">
+                {% if story %}
+                <span class="kw-status-dot-label kw-status-dot-label--success kw-font-semibold">Sudah tersusun</span>
+                {% else %}
+                <span class="kw-status-dot-label kw-status-dot-label--neutral">Belum tersusun</span>
+                {% endif %}
             </div>
-            {% elif cluster.status_cluster == 'TERVALIDASI' %}
-            <div class="kw-banner kw-banner--success">
-                <svg aria-hidden="true"><use href="#icon-check"></use></svg>
-                <p style="margin:0">Cluster ini sudah tervalidasi dan siap dilanjutkan ke penyusunan User Story.</p>
-            </div>
-            {% endif %}
         </div>
     </section>
+
+    <!-- ==================================================================
+         USER STORY TERKAIT & STATUS PERAN
+         ================================================================== -->
+    {% if story %}
+    <section class="kw-card" aria-label="Representative User Story">
+        <div class="kw-card__body kw-stack" style="gap:14px">
+            <div class="kw-between">
+                <p class="kw-eyebrow" style="margin:0">Representative User Story</p>
+                {% if is_re or is_po or is_developer %}
+                <a class="kw-btn kw-btn--secondary kw-btn--xs" href="{% url 'stories:detail' story.pk %}">
+                    Lihat detail User Story
+                    <svg aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+                {% endif %}
+            </div>
+            <blockquote class="kw-story-quote">
+                {{ story.kalimat }}
+            </blockquote>
+            <div class="kw-inline" style="gap:12px;flex-wrap:wrap">
+                <span class="kw-status-dot-label {% if story.status_persetujuan == 'DISETUJUI' %}kw-status-dot-label--success{% elif story.status_persetujuan == 'DIABAIKAN' %}kw-status-dot-label--neutral{% else %}kw-status-dot-label--info{% endif %}">
+                    {{ story.get_status_persetujuan_display }}
+                </span>
+                <span class="kw-status-dot-label {% if story.kategori_prioritas == 'TINGGI' %}kw-status-dot-label--danger{% elif story.kategori_prioritas == 'SEDANG' %}kw-status-dot-label--warning{% else %}kw-status-dot-label--success{% endif %}">
+                    Prioritas {{ story.get_kategori_prioritas_display }}
+                </span>
+                {% if story.sudah_disunting %}
+                <span class="kw-badge kw-badge--accent">
+                    <svg aria-hidden="true"><use href="#icon-compose"></use></svg>
+                    Edited
+                </span>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if can_compose %}
+    <div class="kw-action-callout">
+        <div class="kw-action-callout__lead">
+            <span class="kw-action-callout__icon" aria-hidden="true">
+                <svg><use href="#icon-compose"></use></svg>
+            </span>
+            <div class="kw-action-callout__body">
+                <p class="kw-action-callout__title">Siap disusun menjadi User Story</p>
+                <p class="kw-action-callout__desc">Cluster sudah tervalidasi Analyst dan dapat langsung masuk ke tahap penyusunan User Story.</p>
+            </div>
+        </div>
+        <div class="kw-action-callout__actions">
+            <a class="kw-btn kw-btn--primary kw-btn--sm" href="{% url 'stories:susun' %}">Susun User Story</a>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if not can_validate %}
+        {% if is_analyst and cluster.status_cluster == 'MENUNGGU_VALIDASI' %}
+        <div class="kw-banner kw-banner--warning">
+            <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
+            <p style="margin:0">Cluster ini masih menunggu validasi Analyst.</p>
+        </div>
+        {% elif is_re and cluster.status_cluster == 'MENUNGGU_VALIDASI' %}
+        <div class="kw-banner kw-banner--warning">
+            <svg aria-hidden="true"><use href="#icon-alert"></use></svg>
+            <p style="margin:0">
+                <strong>Mode monitoring:</strong> validasi cluster hanya dapat dilakukan Analyst.
+            </p>
+        </div>
+        {% elif cluster.status_cluster == 'TERVALIDASI' and not can_compose %}
+        <div class="kw-banner kw-banner--success">
+            <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+            <p style="margin:0">Cluster ini sudah tervalidasi dan siap dilanjutkan ke penyusunan User Story.</p>
+        </div>
+        {% endif %}
+    {% endif %}
 
     <!-- ==================================================================
          SELURUH KOMENTAR ANGGOTA
@@ -152,56 +156,55 @@
         <div class="kw-between">
             <div>
                 <h2 class="kw-section-title">Seluruh Komentar Asli &amp; Elemen Who/What/Why</h2>
-                <p class="kw-section-desc">Sumber keputusan validasi Analyst.</p>
+                <p class="kw-section-desc">Sumber bukti untuk pemeriksaan dan keputusan validasi Analyst.</p>
             </div>
-            <span class="kw-badge kw-badge--neutral">{{ anggota|length }} baris ekstraksi</span>
+            <span class="kw-badge kw-badge--neutral kw-mono">{{ anggota|length }} baris ekstraksi</span>
         </div>
 
         {% for a in anggota %}
         {% with u=a.hasil_ekstraksi.ulasan h=a.hasil_ekstraksi %}
         <article class="kw-card kw-cluster-card">
-            <div class="kw-card__head kw-cluster-card__head" style="align-items:flex-start">
-                <div class="kw-inline" style="gap:7px;flex-wrap:wrap;min-width:0">
+            <div class="kw-card__head kw-cluster-card__head" style="align-items:center">
+                <div class="kw-inline" style="gap:8px;flex-wrap:wrap;min-width:0">
                     {% include 'partials/_app_badge.html' with app=u.aplikasi %}
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
-                        {{ u.tanggal_ulasan }}
+                    <span class="kw-mono kw-text-xs kw-muted">{{ u.tanggal_ulasan }}</span>
+                    <span class="kw-muted-2" aria-hidden="true">&middot;</span>
+                    <span class="kw-inline kw-mono kw-text-xs kw-muted" style="gap:4px">
+                        <svg aria-hidden="true" style="width:12px;height:12px;color:var(--kw-warning)"><use href="#icon-star"></use></svg>
+                        {{ u.skor_bintang }}/5
                     </span>
-                    <span class="kw-chip">
-                        <svg aria-hidden="true"><use href="#icon-star"></use></svg>
-                        {{ u.skor_bintang }}
-                    </span>
-                    <span class="kw-help" style="margin:0">{{ u.username_reviewer|default:"pengulas" }}</span>
+                    <span class="kw-muted-2" aria-hidden="true">&middot;</span>
+                    <span class="kw-text-xs kw-muted">{{ u.username_reviewer|default:"pengulas" }}</span>
                 </div>
-                <div class="kw-evidence-review__badges">
+                <div class="kw-evidence-review__badges" style="gap:10px">
                     {% include 'extraction/partials/_jenis_badge.html' with h=h %}
-                    <span class="kw-badge kw-badge--neutral">Keyakinan {{ h.skor_confidence|floatformat:2 }}</span>
-                    <span class="kw-badge {% if h.status_validasi == 'TERVALIDASI' %}kw-badge--success{% elif h.status_validasi == 'DIHAPUS' %}kw-badge--danger{% else %}kw-badge--warning{% endif %}">
+                    <span class="kw-mono kw-text-xs kw-muted">Keyakinan {{ h.skor_confidence|floatformat:2 }}</span>
+                    <span class="kw-status-dot-label kw-text-xs {% if h.status_validasi == 'TERVALIDASI' %}kw-status-dot-label--success{% elif h.status_validasi == 'DIHAPUS' %}kw-status-dot-label--danger{% else %}kw-status-dot-label--warning{% endif %}">
                         {{ h.get_status_validasi_display }}
                     </span>
                 </div>
             </div>
-            <div class="kw-card__body kw-stack" style="gap:12px">
+            <div class="kw-card__body kw-stack" style="gap:14px">
                 <div>
-                    <p class="kw-label" style="margin-bottom:5px">Ulasan asli</p>
-                    <blockquote class="kw-evidence-review__quote" style="margin:0">
+                    <p class="kw-label" style="margin-bottom:6px">Ulasan asli</p>
+                    <blockquote class="kw-review-card__quote">
                         “{{ u.isi_ulasan }}”
                     </blockquote>
                 </div>
                 <div>
                     <p class="kw-label" style="margin-bottom:6px">Elemen hasil ekstraksi</p>
-                    <div class="kw-grid kw-grid--3" style="gap:8px">
-                        <div class="kw-who">
-                            <span class="kw-who__label">WHO</span>
-                            <span class="kw-who__text">{{ h.teks_who|default:"(implisit / pengguna)" }}</span>
+                    <div class="kw-www-grid">
+                        <div class="kw-www-item kw-www-item--who">
+                            <span class="kw-www-item__label">WHO</span>
+                            <p class="kw-www-item__text">{{ h.teks_who|default:"(implisit / pengguna)" }}</p>
                         </div>
-                        <div class="kw-what">
-                            <span class="kw-what__label">WHAT</span>
-                            <span class="kw-what__text">{{ h.teks_what }}</span>
+                        <div class="kw-www-item kw-www-item--what">
+                            <span class="kw-www-item__label">WHAT</span>
+                            <p class="kw-www-item__text kw-font-semibold">{{ h.teks_what }}</p>
                         </div>
-                        <div class="kw-why">
-                            <span class="kw-why__label">WHY</span>
-                            <span class="kw-why__text">{{ h.teks_why|default:"(tidak disebutkan)" }}</span>
+                        <div class="kw-www-item kw-www-item--why">
+                            <span class="kw-www-item__label">WHY</span>
+                            <p class="kw-www-item__text">{{ h.teks_why|default:"(tidak disebutkan)" }}</p>
                         </div>
                     </div>
                 </div>
@@ -218,6 +221,41 @@
         </div>
         {% endfor %}
     </section>
+
+    <!-- ==================================================================
+         STICKY BOTTOM ANALYST DECISION BAR (Reads comments first, decides instantly)
+         ================================================================== -->
+    {% if can_validate %}
+    <div
+        class="kw-md-decision-bar"
+        style="bottom:16px;z-index:20;border:1px solid var(--kw-border-strong);border-radius:var(--kw-radius-md);box-shadow:var(--kw-shadow)"
+        role="region"
+        aria-label="Keputusan validasi cluster"
+    >
+        <div style="min-width:0">
+            <p class="kw-label" style="margin:0">Keputusan validasi cluster</p>
+            <p class="kw-help" style="margin:3px 0 0;max-width:56ch">
+                Keputusan bersifat final. Menolak cluster akan menandai seluruh hasil ekstraksi terkait sebagai dihapus.
+            </p>
+        </div>
+        <div class="kw-decision-actions">
+            <form method="post" action="{% url 'extraction:tolak_cluster' cluster.pk %}" data-confirm="Apakah Anda yakin ingin menolak cluster ini?">
+                {% csrf_token %}
+                <button class="kw-btn kw-btn--danger kw-btn--sm" type="submit">
+                    <svg aria-hidden="true"><use href="#icon-x"></use></svg>
+                    Tolak (Dihapus)
+                </button>
+            </form>
+            <form method="post" action="{% url 'extraction:setujui_cluster' cluster.pk %}">
+                {% csrf_token %}
+                <button class="kw-btn kw-btn--success kw-btn--sm" type="submit">
+                    <svg aria-hidden="true"><use href="#icon-check"></use></svg>
+                    Setujui Cluster (Tervalidasi)
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="kw-between">
         <a class="kw-btn kw-btn--ghost kw-btn--sm" href="{% url 'extraction:cluster_list' %}">
