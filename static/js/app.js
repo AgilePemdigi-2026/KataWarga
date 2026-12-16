@@ -77,11 +77,22 @@
 
     function applyTheme(theme) {
         var next = theme === "light" ? "light" : "dark";
+        doc.classList.add("kw-theme-switching");
         doc.classList.remove("light", "dark");
         doc.classList.add(next);
+        doc.setAttribute("data-theme", next);
         safeStorageSet(THEME_KEY, next);
         syncThemeControls(next);
+        if (document.body) {
+            document.body.style.colorScheme = next;
+            void document.body.offsetHeight;
+        }
         document.dispatchEvent(new CustomEvent("kw:themechange", { detail: { theme: next } }));
+        window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function () {
+                doc.classList.remove("kw-theme-switching");
+            });
+        });
     }
 
     function initTheme() {
@@ -90,6 +101,10 @@
         if (!doc.classList.contains(initial)) {
             doc.classList.remove("light", "dark");
             doc.classList.add(initial);
+        }
+        doc.setAttribute("data-theme", initial);
+        if (document.body) {
+            document.body.style.colorScheme = initial;
         }
         syncThemeControls(initial);
 

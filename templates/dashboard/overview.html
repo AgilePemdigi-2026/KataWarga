@@ -67,10 +67,16 @@
         flex: 1;
         min-width: 0;
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 7px;
     }
 
+    .kw-cluster-row__main .kw-bar-row__meta {
+        min-width: 0;
+    }
+
     .kw-cluster-row__title {
+        flex: 1 1 auto;
         color: var(--kw-text);
         font-weight: 600;
         min-width: 0;

@@ -256,6 +256,12 @@ svg {
     display: block;
 }
 
+html.kw-theme-switching *,
+html.kw-theme-switching *::before,
+html.kw-theme-switching *::after {
+    transition: none !important;
+}
+
 :focus-visible {
     outline: 2px solid var(--kw-ring);
     outline-offset: 2px;
