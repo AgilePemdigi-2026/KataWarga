@@ -36,7 +36,7 @@ def sentiment_trend_api_view(request):
         range_key = raw_range.strip().upper()
 
     if range_key not in VALID_CHART_RANGES:
-        return JsonResponse(
+        response = JsonResponse(
             {
                 "error": (
                     "Parameter range tidak valid. "
@@ -45,6 +45,8 @@ def sentiment_trend_api_view(request):
             },
             status=400,
         )
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     response = JsonResponse(
         build_sentiment_chart_data(data_tren_periode(range_key))

@@ -74,12 +74,7 @@ def _normalize_bucket_key(bucket, is_daily):
 
 def data_tren_periode(range_key=DEFAULT_CHART_RANGE):
     """Hitung tren rata-rata rating ulasan dan User Story dibuat per periode."""
-    if isinstance(range_key, str):
-        key = range_key.strip().upper()
-    elif range_key is None:
-        key = ""
-    else:
-        key = str(range_key).strip().upper()
+    key = "" if range_key is None else str(range_key).strip().upper()
 
     if key not in VALID_CHART_RANGES:
         raise ValueError(f"Rentang grafik tidak valid: {range_key!r}")
@@ -219,11 +214,6 @@ def build_sentiment_chart_data(tren):
             "jumlah user story yang dibuat"
         ),
     }
-
-
-def _data_tren_bulanan():
-    """Wrapper kompatibilitas untuk tren enam bulan terakhir."""
-    return data_tren_periode(DEFAULT_CHART_RANGE)
 
 
 def _distribusi_rating():

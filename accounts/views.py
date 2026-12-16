@@ -1,5 +1,7 @@
 """Views autentikasi dan pengelolaan role KataWarga."""
 
+import unicodedata
+
 from django import forms
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -12,7 +14,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.decorators import _get_acting_role
-from accounts.models import User
 from accounts.roles import role_home_url, role_label
 
 User = get_user_model()
@@ -122,23 +123,22 @@ class LoginAuthenticationForm(AuthenticationForm):
         username = self.cleaned_data.get("username")
         password = self.cleaned_data.get("password")
 
-        if username is not None and password:
-            self.user_cache = authenticate(
-                self.request, username=username, password=password
-            )
-            if self.user_cache is None:
-                candidate = User._default_manager.filter(
-                    **{User.USERNAME_FIELD: username}
-                ).first()
-                if (
-                    candidate is not None
-                    and not candidate.is_active
-                    and candidate.check_password(password)
-                ):
+        if username and password:
+            candidate = User._default_manager.filter(
+                **{User.USERNAME_FIELD: username}
+            ).first()
+            if candidate is not None and not candidate.is_active:
+                if candidate.check_password(password):
                     raise forms.ValidationError(
                         self.error_messages["inactive"],
                         code="inactive",
                     )
+                raise self.get_invalid_login_error()
+
+            self.user_cache = authenticate(
+                self.request, username=username, password=password
+            )
+            if self.user_cache is None:
                 raise self.get_invalid_login_error()
             self.confirm_login_allowed(self.user_cache)
 
@@ -161,7 +161,7 @@ class ForgotPasswordForm(forms.Form):
 
     def clean_identifier(self):
         value = self.cleaned_data["identifier"]
-        if any(ord(ch) < 32 for ch in value):
+        if any(unicodedata.category(ch) == "Cc" for ch in value):
             raise forms.ValidationError(
                 "Username atau email mengandung karakter tidak valid."
             )
@@ -185,7 +185,7 @@ def login_view(request):
             request.session.pop("acting_role", None)
 
             messages.success(request, "Login berhasil!")
-            target = _safe_next_url(request, raw_next) or role_home_url(user.role)
+            target = safe_next or role_home_url(user.role)
             return redirect(target)
     else:
         form = LoginAuthenticationForm(request)

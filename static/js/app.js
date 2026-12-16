@@ -1224,8 +1224,6 @@
     }
 
     function initCharts() {
-        var rerenders = [];
-
         document.querySelectorAll("[data-dashboard-chart]").forEach(function (card) {
             var endpoint = card.dataset.chartEndpoint || "";
             var chartPanel = card.querySelector("[data-chart-panel]");
@@ -1239,9 +1237,7 @@
             var avgStarNode = card.querySelector("[data-chart-avg-star]");
             var periodGroup = card.querySelector("[data-chart-periods]");
             var periodButtons = periodGroup
-                ? Array.prototype.slice.call(
-                    periodGroup.querySelectorAll("[data-chart-range], [data-chart-period]")
-                )
+                ? Array.prototype.slice.call(periodGroup.querySelectorAll("[data-chart-range]"))
                 : [];
             var liveStatusNode = card.querySelector("[data-chart-live-status]");
             var errorNode = card.querySelector("[data-chart-error]");
@@ -1249,7 +1245,7 @@
             if (!container) return;
 
             function buttonRange(btn) {
-                return String(btn.dataset.chartRange || btn.dataset.chartPeriod || "").trim().toUpperCase();
+                return String(btn.dataset.chartRange || "").trim().toUpperCase();
             }
 
             var initialPayload = null;
@@ -1271,7 +1267,7 @@
             var state = {
                 payload: initialPayload,
                 committedRange: String(
-                    (initialPayload && (initialPayload.range || initialPayload.period)) ||
+                    (initialPayload && initialPayload.range) ||
                     (activeBtn && buttonRange(activeBtn)) ||
                     "6M"
                 ).toUpperCase(),
@@ -1283,6 +1279,8 @@
             var renderTimer = null;
             var lastSize = "";
             var gradId = "kw-chart-grad-" + (++chartUid);
+            var observer = null;
+            var onResize = null;
 
             function setActiveButton(rangeKey) {
                 periodButtons.forEach(function (btn) {
@@ -1317,13 +1315,10 @@
                 if (!payload || payload.has_data === false) return;
                 if (chartPanel && chartPanel.hidden) return;
 
-                var chartData = payload.chart_data || payload;
-                var labels = Array.isArray(chartData.labels) ? chartData.labels : [];
-                var tooltipLabels = Array.isArray(chartData.tooltip_labels)
-                    ? chartData.tooltip_labels
-                    : (Array.isArray(chartData.full_labels) ? chartData.full_labels : labels);
-                var sentimentSeries = findChartSeries(chartData, "sentiment", 0);
-                var storySeries = findChartSeries(chartData, "stories", 1);
+                var labels = Array.isArray(payload.labels) ? payload.labels : [];
+                var tooltipLabels = Array.isArray(payload.tooltip_labels) ? payload.tooltip_labels : labels;
+                var sentimentSeries = findChartSeries(payload, "sentiment", 0);
+                var storySeries = findChartSeries(payload, "stories", 1);
                 if (!labels.length || !sentimentSeries) return;
 
                 var colCount = labels.length;
@@ -1381,7 +1376,7 @@
                 var sentimentStopColor = cssVar("--kw-chart-sentiment-stop", sentimentColor);
                 var areaOpacity = cssVar("--kw-chart-area-opacity", "0.24");
                 var storyColor = cssVar("--kw-chart-story", "#34D399");
-                var ariaLabel = chartData.aria_label || payload.aria_label || "Grafik tren sentimen dan user story";
+                var ariaLabel = payload.aria_label || "Grafik tren sentimen dan user story";
 
                 var svg = buildSvgElement("svg", {
                     viewBox: "0 0 " + width + " " + height,
@@ -1562,33 +1557,36 @@
                     var bVal = storyValues[i];
                     var barTopY = barTops[i];
                     var barH = barHeights[i];
+                    var sentVisible = Boolean(sentLabelMask[i]);
+                    var barVisible = Boolean(storyLabelMask[i]);
 
                     var sentLabelY = sPt ? (sPt.y - 11) : null;
                     var barLabelY = barTopY !== null ? (barTopY - 7) : null;
 
-                    if (sPt && barTopY !== null) {
+                    if (barVisible && sPt && barTopY !== null) {
                         var dotY = sPt.y;
-                        if (Math.abs(barLabelY - dotY) < 14 || Math.abs(barLabelY - sentLabelY) < 14) {
-                            if (dotY <= barTopY + 8 && barH >= 22) {
-                                var insideY = Math.max(barTopY + 14, dotY + 16);
+                        var topBarLabelY = sentVisible
+                            ? Math.min(barTopY - 7, sentLabelY - 13)
+                            : Math.min(barTopY - 7, dotY - 14);
+
+                        if (
+                            Math.abs(barLabelY - dotY) < 14 ||
+                            (sentVisible && Math.abs(barLabelY - sentLabelY) < 14)
+                        ) {
+                            if (dotY <= barTopY + 8) {
+                                var insideY = barH >= 22 ? Math.max(barTopY + 14, dotY + 16) : Infinity;
                                 if (insideY <= baselineY - 6) {
                                     barLabelY = insideY;
-                                } else if (sentLabelY - 13 >= padding.top - 16) {
-                                    barLabelY = sentLabelY - 13;
-                                } else if (dotY + 18 <= baselineY) {
+                                } else if (topBarLabelY >= padding.top - 10) {
+                                    barLabelY = topBarLabelY;
+                                } else if (sentVisible && dotY + 18 <= baselineY) {
                                     sentLabelY = dotY + 16;
                                 }
-                            } else if (dotY <= barTopY + 8) {
-                                if (sentLabelY - 13 >= padding.top - 16) {
-                                    barLabelY = sentLabelY - 13;
-                                } else if (dotY + 18 <= baselineY) {
-                                    sentLabelY = dotY + 16;
-                                }
-                            } else {
+                            } else if (sentVisible) {
                                 if (dotY + 18 <= baselineY) {
                                     sentLabelY = dotY + 16;
                                 } else {
-                                    barLabelY = Math.min(barTopY - 7, dotY - 14);
+                                    barLabelY = Math.min(barTopY - 7, sentLabelY - 13);
                                 }
                             }
                         }
@@ -1740,10 +1738,11 @@
                     tooltip.hidden = false;
                     var tipW = tooltip.offsetWidth || 184;
                     var tipH = tooltip.offsetHeight || 74;
+                    var clampWidth = container.clientWidth || width;
                     var halfW = tipW / 2;
                     var minCenter = halfW + 8;
-                    var maxCenter = Math.max(minCenter, width - halfW - 8);
-                    var clampedCenter = clampNumber(cx, minCenter, maxCenter);
+                    var maxCenter = Math.max(minCenter, clampWidth - halfW - 8);
+                    var clampedCenter = clampNumber(cx * (clampWidth / width), minCenter, maxCenter);
 
                     var dotY = sentimentPoints[index] ? sentimentPoints[index].y : null;
                     var barTopY = barTops[index];
@@ -1835,14 +1834,56 @@
                 lastSize = container.clientWidth + "x" + container.clientHeight;
             }
 
+            function onThemeChange() {
+                if (!card.isConnected) {
+                    teardown();
+                    return;
+                }
+                if (state.payload && state.payload.has_data !== false && (!chartPanel || !chartPanel.hidden)) {
+                    scheduleRender();
+                }
+            }
+
+            function teardown() {
+                if (renderTimer) {
+                    window.cancelAnimationFrame(renderTimer);
+                    renderTimer = null;
+                }
+                if (state.controller) {
+                    state.controller.abort();
+                    state.controller = null;
+                }
+                if (observer) {
+                    observer.disconnect();
+                    observer = null;
+                }
+                if (onResize) {
+                    window.removeEventListener("resize", onResize);
+                    onResize = null;
+                }
+                document.removeEventListener("kw:themechange", onThemeChange);
+                window.removeEventListener("pagehide", teardown);
+            }
+
             function scheduleRender() {
+                if (!card.isConnected) {
+                    teardown();
+                    return;
+                }
                 if (renderTimer) window.cancelAnimationFrame(renderTimer);
-                renderTimer = window.requestAnimationFrame(render);
+                renderTimer = window.requestAnimationFrame(function () {
+                    renderTimer = null;
+                    if (!card.isConnected) {
+                        teardown();
+                        return;
+                    }
+                    render();
+                });
             }
 
             function applyPayload(nextPayload) {
                 if (!nextPayload || typeof nextPayload !== "object") return;
-                var rangeKey = String(nextPayload.range || nextPayload.period || state.committedRange).toUpperCase();
+                var rangeKey = String(nextPayload.range || state.committedRange).toUpperCase();
                 state.payload = nextPayload;
                 state.committedRange = rangeKey;
                 setActiveButton(rangeKey);
@@ -1853,10 +1894,9 @@
                     errorNode.textContent = "";
                 }
 
-                var chartData = nextPayload.chart_data || nextPayload;
-                var labels = Array.isArray(chartData.labels) ? chartData.labels : [];
-                var sentSeries = findChartSeries(chartData, "sentiment", 0);
-                var storySeries = findChartSeries(chartData, "stories", 1);
+                var labels = Array.isArray(nextPayload.labels) ? nextPayload.labels : [];
+                var sentSeries = findChartSeries(nextPayload, "sentiment", 0);
+                var storySeries = findChartSeries(nextPayload, "stories", 1);
                 var inferredHasData = Boolean(
                     labels.length && (
                         (sentSeries && Array.isArray(sentSeries.values) && sentSeries.values.some(function (v) {
@@ -1892,7 +1932,7 @@
                 render();
                 if (liveStatusNode) {
                     liveStatusNode.textContent = String(
-                        chartData.aria_label || nextPayload.aria_label || "Grafik diperbarui."
+                        nextPayload.aria_label || "Grafik diperbarui."
                     );
                 }
             }
@@ -1942,15 +1982,19 @@
                     card.classList.remove("is-loading");
                     applyPayload(json);
                 }).catch(function (error) {
-                    if ((error && error.name === "AbortError") || reqSeq !== state.requestSeq) {
+                    if (reqSeq !== state.requestSeq) {
                         return;
                     }
                     state.controller = null;
-                    state.hasError = true;
                     card.setAttribute("aria-busy", "false");
                     card.classList.remove("is-loading");
                     setActiveButton(state.committedRange);
 
+                    if (error && error.name === "AbortError") {
+                        return;
+                    }
+
+                    state.hasError = true;
                     var msg = "Gagal memuat data periode grafik.";
                     if (errorNode) {
                         errorNode.textContent = msg;
@@ -1992,14 +2036,12 @@
                 render();
             }
 
-            rerenders.push(function () {
-                if (state.payload && state.payload.has_data !== false && (!chartPanel || !chartPanel.hidden)) {
-                    scheduleRender();
-                }
-            });
-
             if (window.ResizeObserver) {
-                var observer = new ResizeObserver(function () {
+                observer = new ResizeObserver(function () {
+                    if (!card.isConnected) {
+                        teardown();
+                        return;
+                    }
                     if (chartPanel && chartPanel.hidden) return;
                     var nextSize = container.clientWidth + "x" + container.clientHeight;
                     if (nextSize === lastSize) return;
@@ -2009,17 +2051,19 @@
                 lastSize = container.clientWidth + "x" + container.clientHeight;
                 observer.observe(container);
             } else {
-                window.addEventListener("resize", function () {
+                onResize = function () {
+                    if (!card.isConnected) {
+                        teardown();
+                        return;
+                    }
                     if (!chartPanel || !chartPanel.hidden) scheduleRender();
-                });
+                };
+                window.addEventListener("resize", onResize);
             }
-        });
 
-        if (rerenders.length) {
-            document.addEventListener("kw:themechange", function () {
-                rerenders.forEach(function (fn) { fn(); });
-            });
-        }
+            document.addEventListener("kw:themechange", onThemeChange);
+            window.addEventListener("pagehide", teardown);
+        });
     }
 
     /* ---------------------------------------------------------------------
@@ -2318,7 +2362,9 @@
                     var iconWrap = document.createElement("span");
                     iconWrap.className = "kw-spotlight__item-icon";
                     iconWrap.setAttribute("aria-hidden", "true");
-                    iconWrap.innerHTML = '<svg><use href="' + item.icon + '"></use></svg>';
+                    var iconSvg = buildSvgElement("svg", {});
+                    iconSvg.appendChild(buildSvgElement("use", { href: item.icon }));
+                    iconWrap.appendChild(iconSvg);
 
                     var body = document.createElement("span");
                     body.className = "kw-spotlight__item-body";
