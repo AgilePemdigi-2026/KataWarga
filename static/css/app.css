@@ -2057,6 +2057,8 @@ html.light .kw-select {
 }
 
 .kw-bar-row__meta span:last-child {
+    flex: 0 0 auto;
+    white-space: nowrap;
     color: var(--kw-muted);
     font-family: var(--kw-font-mono);
     font-size: 12.5px;
