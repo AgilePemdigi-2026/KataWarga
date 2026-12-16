@@ -30,9 +30,8 @@
 {% endif %}
 
 <p class="kw-auth__note">
-    Peran tidak dipilih saat mendaftar. Akun baru berstatus
-    <strong>menunggu aktivasi</strong> dan akan ditetapkan perannya oleh
-    Product Owner atau administrator.
+    Peran ditetapkan oleh Product Owner atau administrator. Akun baru berstatus
+    <strong>menunggu aktivasi</strong>.
 </p>
 
 {% if form.errors %}
@@ -136,7 +135,7 @@
         {% if form.password1.errors %}
         <p class="kw-help kw-auth__error" id="password1-error" role="alert">{{ form.password1.errors.0 }}</p>
         {% else %}
-        <p class="kw-help" id="password-help">Minimal 8 karakter, tidak terlalu umum, dan tidak seluruhnya angka.</p>
+        <p class="kw-help" id="password-help">Minimal 8 karakter, bukan seluruhnya angka atau kata sandi umum.</p>
         {% endif %}
     </div>
 

@@ -1178,11 +1178,9 @@
         );
     }
 
-    function selectVisibleLabelMask(values, isValidFn, slotWidth, xFor) {
+    function selectVisibleLabelMask(values, isValidFn, slotWidth, xFor, mode) {
         var mask = new Array(values.length);
         for (var i = 0; i < mask.length; i++) mask[i] = false;
-
-        if (slotWidth < 18) return mask;
 
         if (slotWidth >= 28) {
             for (var j = 0; j < values.length; j++) {
@@ -1191,7 +1189,26 @@
             return mask;
         }
 
-        // Narrow slots (18 <= slotWidth < 28): keep key extrema & endpoints >= 34px apart
+        if (mode === "stories") {
+            if (slotWidth < 12) return mask;
+            var acceptedBarX = [];
+            for (var b = 0; b < values.length; b++) {
+                if (!isValidFn(values[b])) continue;
+                var bx = xFor(b);
+                var barCrowded = acceptedBarX.some(function (ax) {
+                    return Math.abs(bx - ax) < 24;
+                });
+                if (!barCrowded) {
+                    mask[b] = true;
+                    acceptedBarX.push(bx);
+                }
+            }
+            return mask;
+        }
+
+        if (slotWidth < 14) return mask;
+
+        // Narrow slots (14 <= slotWidth < 28): keep key extrema & endpoints >= 28px apart
         var validIndices = [];
         var maxIdx = -1;
         var minIdx = -1;
@@ -1212,7 +1229,7 @@
             if (idx < 0 || mask[idx]) return;
             var cx = xFor(idx);
             var crowded = acceptedX.some(function (ax) {
-                return Math.abs(cx - ax) < 34;
+                return Math.abs(cx - ax) < 28;
             });
             if (!crowded) {
                 mask[idx] = true;
@@ -1293,10 +1310,17 @@
             function updateAvgPill(payload) {
                 var avg = parseOptionalNumber(payload ? payload.avg_rating : null);
                 var periodLabel = (payload && payload.period_label) ? String(payload.period_label) : "";
-                if (avg !== null) {
+                var hasAvg = avg !== null;
+                if (avgStarNode) {
+                    if (hasAvg) {
+                        avgStarNode.removeAttribute("hidden");
+                    } else {
+                        avgStarNode.setAttribute("hidden", "");
+                    }
+                }
+                if (hasAvg) {
                     var formatted = avg.toFixed(1);
                     if (avgValueNode) avgValueNode.textContent = formatted;
-                    if (avgStarNode) avgStarNode.hidden = false;
                     if (avgPill) {
                         avgPill.setAttribute(
                             "aria-label",
@@ -1305,7 +1329,6 @@
                     }
                 } else {
                     if (avgValueNode) avgValueNode.textContent = "—";
-                    if (avgStarNode) avgStarNode.hidden = true;
                     if (avgPill) avgPill.setAttribute("aria-label", "Rata-rata rating belum tersedia");
                 }
             }
@@ -1343,7 +1366,7 @@
                 var rightMax = Math.max(5, Math.ceil(maxUserStory / 5) * 5);
                 var rightStep = rightMax / 5;
 
-                var width = Math.max(container.clientWidth || 0, 320);
+                var width = Math.max(container.clientWidth || 0, 240);
                 var height = Math.max(container.clientHeight || 0, 225);
                 var padding = {
                     top: 40,
@@ -1356,7 +1379,7 @@
                 var baselineY = padding.top + plotHeight;
 
                 var slotWidth = plotWidth / Math.max(colCount, 1);
-                var barWidth = Math.max(4, Math.min(32, slotWidth * 0.60));
+                var barWidth = Math.max(slotWidth >= 14 ? 12 : 5, Math.min(32, slotWidth * 0.72));
 
                 function xFor(index) {
                     return colCount === 1
@@ -1479,15 +1502,21 @@
                     layerAxes.appendChild(rightTick);
                 }
 
-                var minLabelStepPx = colCount > 15 ? 60 : 44;
+                var minLabelStepPx = colCount > 15 ? 58 : (colCount > 8 ? 30 : 40);
                 var xTickStep = Math.max(1, Math.ceil(minLabelStepPx / slotWidth));
+                var tickIndexSet = {};
+                if (xTickStep <= 1 || colCount <= 2) {
+                    for (var tIdx = 0; tIdx < colCount; tIdx++) {
+                        tickIndexSet[tIdx] = true;
+                    }
+                } else {
+                    var tickIntervals = Math.max(1, Math.floor((colCount - 1) / xTickStep));
+                    for (var stepIdx = 0; stepIdx <= tickIntervals; stepIdx++) {
+                        tickIndexSet[Math.round((stepIdx * (colCount - 1)) / tickIntervals)] = true;
+                    }
+                }
                 labels.forEach(function (labelText, i) {
-                    var showTick = (
-                        i === 0 ||
-                        i === colCount - 1 ||
-                        (i % xTickStep === 0 && (colCount - 1 - i) >= Math.ceil(xTickStep * 0.6))
-                    );
-                    if (!showTick) return;
+                    if (!tickIndexSet[i]) return;
 
                     var xLabel = buildSvgElement("text", {
                         x: xFor(i).toFixed(2),
@@ -1538,13 +1567,15 @@
                     sentimentValues,
                     function (v) { return v !== null; },
                     slotWidth,
-                    xFor
+                    xFor,
+                    "sentiment"
                 );
                 var storyLabelMask = selectVisibleLabelMask(
                     storyValues,
                     function (v) { return v > 0; },
                     slotWidth,
-                    xFor
+                    xFor,
+                    "stories"
                 );
 
                 // Layer 3 & 4: Bars (top-rounded <path> when > 0) + Bar data labels (with collision guard)
@@ -1970,6 +2001,12 @@
                     credentials: "same-origin",
                     signal: controller ? controller.signal : undefined
                 }).then(function (response) {
+                    var ct = response.headers ? (response.headers.get("content-type") || "") : "";
+                    if (response.redirected || ct.indexOf("application/json") === -1) {
+                        var sessionError = new Error("Sesi login berakhir. Muat ulang halaman untuk masuk kembali.");
+                        sessionError.isSessionExpired = true;
+                        throw sessionError;
+                    }
                     if (!response.ok) {
                         throw new Error("HTTP " + response.status);
                     }
@@ -1995,7 +2032,9 @@
                     }
 
                     state.hasError = true;
-                    var msg = "Gagal memuat data periode grafik.";
+                    var msg = (error && error.isSessionExpired)
+                        ? error.message
+                        : "Gagal memuat data periode grafik.";
                     if (errorNode) {
                         errorNode.textContent = msg;
                         errorNode.hidden = false;

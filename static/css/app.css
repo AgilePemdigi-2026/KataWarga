@@ -107,8 +107,8 @@ html.dark {
     --kw-chart-area-opacity: 0.24;
     --kw-chart-story: #34D399;
     --kw-chart-story-bar: #34D399;
-    --kw-chart-bar-opacity: 0.28;
-    --kw-chart-bar-opacity-active: 0.54;
+    --kw-chart-bar-opacity: 0.44;
+    --kw-chart-bar-opacity-active: 0.68;
     --kw-chart-axis-muted: var(--kw-muted);
     --kw-chart-grid: var(--kw-border-soft);
     --kw-chart-star: #FBBF24;
@@ -189,8 +189,8 @@ html.light {
     --kw-chart-area-opacity: 0.18;
     --kw-chart-story: #047857;
     --kw-chart-story-bar: #059669;
-    --kw-chart-bar-opacity: 0.22;
-    --kw-chart-bar-opacity-active: 0.42;
+    --kw-chart-bar-opacity: 0.34;
+    --kw-chart-bar-opacity-active: 0.56;
     --kw-chart-axis-muted: var(--kw-muted);
     --kw-chart-grid: var(--kw-border-soft);
     --kw-chart-star: #B45309;
@@ -287,7 +287,10 @@ svg {
 
 .kw-shell {
     display: flex;
+    width: 100%;
+    max-width: 100%;
     min-height: 100dvh;
+    overflow-x: clip;
     background: var(--kw-bg);
 }
 
@@ -689,12 +692,14 @@ html.light .kw-logo-light {
 
 .kw-content {
     width: 100%;
+    min-width: 0;
     flex: 1;
     padding: 28px 28px 48px;
 }
 
 .kw-content__inner {
     width: 100%;
+    min-width: 0;
     max-width: 1360px;
     margin-inline: auto;
     animation: kw-page-in 180ms var(--kw-ease) both;
@@ -1168,6 +1173,7 @@ html.light .kw-theme-icon--sun {
 
 /* Architectural Flat Card — NO heavy drop shadow, NO hover purple spray */
 .kw-card {
+    min-width: 0;
     border: 1px solid var(--kw-border);
     border-radius: var(--kw-radius-md);
     background: var(--kw-surface);
@@ -1190,11 +1196,13 @@ html.light .kw-theme-icon--sun {
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
+    min-width: 0;
     border-bottom: 1px solid var(--kw-border-soft);
     padding: 16px 20px;
 }
 
 .kw-card__body {
+    min-width: 0;
     padding: 20px;
 }
 
@@ -2236,6 +2244,7 @@ html.light .kw-select {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+    min-width: 0;
 }
 
 .kw-chart-card__top {
@@ -2245,6 +2254,7 @@ html.light .kw-select {
     justify-content: space-between;
     gap: 10px 14px;
     width: 100%;
+    min-width: 0;
 }
 
 .kw-chart-card__controls {
@@ -2345,6 +2355,10 @@ html.light .kw-select {
 
 .kw-card--chart .kw-card__body {
     position: relative;
+    min-height: 344px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
 
 .kw-card--chart.is-loading .kw-card__body::before {
@@ -2389,6 +2403,8 @@ html.light .kw-select {
 
 .kw-chart-wrap {
     position: relative;
+    width: 100%;
+    min-width: 0;
     min-height: 260px;
     transition: opacity var(--kw-dur-fast) var(--kw-ease);
 }
@@ -2396,6 +2412,7 @@ html.light .kw-select {
 .kw-chart {
     position: relative;
     width: 100%;
+    min-width: 0;
     height: 280px;
 }
 
@@ -2448,6 +2465,9 @@ html.light .kw-select {
 
 .kw-chart-bar {
     fill: var(--kw-chart-story-bar);
+    stroke: var(--kw-chart-story);
+    stroke-width: 1px;
+    stroke-opacity: 0.45;
     opacity: var(--kw-chart-bar-opacity);
     transition: opacity var(--kw-dur-fast) var(--kw-ease);
 }
@@ -2531,7 +2551,7 @@ html.light .kw-select {
     position: absolute;
     z-index: 10;
     min-width: 184px;
-    max-width: 256px;
+    max-width: 310px;
     transform: translateX(-50%);
     border: 1px solid var(--kw-border-strong);
     border-radius: var(--kw-radius-sm);
@@ -5672,29 +5692,33 @@ html.light .kw-auth-glass__bg {
     inset: 0;
     z-index: 0;
     background:
-        radial-gradient(64% 72% at 20% 50%, rgba(11, 10, 16, 0.56) 0%, rgba(11, 10, 16, 0.22) 56%, transparent 82%),
+        radial-gradient(64% 72% at 20% 50%, rgba(11, 10, 16, 0.58) 0%, rgba(11, 10, 16, 0.24) 56%, transparent 82%),
         radial-gradient(48% 52% at 16% 32%, rgba(124, 92, 250, 0.14), transparent 72%),
+        radial-gradient(52% 28% at 78% 96%, rgba(11, 10, 16, 0.86) 0%, rgba(11, 10, 16, 0.54) 56%, transparent 100%),
+        radial-gradient(28% 22% at 95% 6%, rgba(11, 10, 16, 0.78) 0%, rgba(11, 10, 16, 0.38) 60%, transparent 100%),
         linear-gradient(96deg,
             rgba(11, 10, 16, 0.95) 0%,
             rgba(11, 10, 16, 0.90) 30%,
-            rgba(13, 12, 19, 0.76) 46%,
-            rgba(14, 13, 18, 0.42) 64%,
-            rgba(14, 13, 18, 0.56) 84%,
-            rgba(14, 13, 18, 0.72) 100%);
+            rgba(13, 12, 19, 0.78) 46%,
+            rgba(14, 13, 18, 0.58) 64%,
+            rgba(14, 13, 18, 0.74) 84%,
+            rgba(14, 13, 18, 0.86) 100%);
     pointer-events: none;
 }
 
 html.light .kw-auth-glass__veil {
     background:
-        radial-gradient(64% 72% at 20% 50%, rgba(250, 249, 252, 0.60) 0%, rgba(250, 249, 252, 0.24) 56%, transparent 82%),
+        radial-gradient(64% 72% at 20% 50%, rgba(250, 249, 252, 0.62) 0%, rgba(250, 249, 252, 0.26) 56%, transparent 82%),
         radial-gradient(48% 52% at 16% 32%, rgba(91, 60, 224, 0.08), transparent 72%),
+        radial-gradient(52% 28% at 78% 96%, rgba(250, 249, 252, 0.90) 0%, rgba(250, 249, 252, 0.58) 56%, transparent 100%),
+        radial-gradient(28% 22% at 95% 6%, rgba(250, 249, 252, 0.84) 0%, rgba(250, 249, 252, 0.42) 60%, transparent 100%),
         linear-gradient(96deg,
             rgba(250, 249, 252, 0.96) 0%,
             rgba(250, 249, 252, 0.92) 30%,
-            rgba(250, 249, 252, 0.78) 46%,
-            rgba(250, 249, 252, 0.44) 64%,
-            rgba(250, 249, 252, 0.58) 84%,
-            rgba(250, 249, 252, 0.76) 100%);
+            rgba(250, 249, 252, 0.80) 46%,
+            rgba(250, 249, 252, 0.62) 64%,
+            rgba(250, 249, 252, 0.78) 84%,
+            rgba(250, 249, 252, 0.90) 100%);
 }
 
 .kw-auth-stage {
@@ -5762,6 +5786,7 @@ html.light .kw-auth-stage__headline {
     font-weight: 500;
     font-variation-settings: "opsz" 48;
     color: #D8CEFF;
+    margin-right: -0.04em;
 }
 
 html.light .kw-auth-stage__headline em {
@@ -5788,7 +5813,7 @@ html.light .kw-auth-stage__lead {
     align-items: center;
     justify-content: center;
     min-width: 0;
-    padding: max(68px, clamp(24px, 4vw, 48px)) clamp(24px, 4vw, 48px) clamp(24px, 4vw, 48px);
+    padding: clamp(20px, 3vw, 36px) clamp(24px, 4vw, 48px);
 }
 
 .kw-auth-mobile-header {
@@ -5819,6 +5844,17 @@ html.light .kw-auth-stage__lead {
     line-height: 1.5;
 }
 
+.kw-auth-mobile-header__summary em {
+    font-family: var(--kw-font-serif);
+    font-style: italic;
+    font-weight: 500;
+    color: #D8CEFF;
+}
+
+html.light .kw-auth-mobile-header__summary em {
+    color: #4324C4;
+}
+
 @media (min-width: 1024px) {
     .kw-auth-mobile-header {
         display: none;
@@ -5827,11 +5863,19 @@ html.light .kw-auth-stage__lead {
 
 @media (max-width: 1023px) {
     .kw-auth-glass__veil {
-        background: radial-gradient(90% 60% at 50% 24%, rgba(11, 10, 16, 0.86) 0%, rgba(11, 10, 16, 0.78) 65%, rgba(11, 10, 16, 0.88) 100%);
+        background: linear-gradient(180deg,
+            rgba(11, 10, 16, 0.95) 0%,
+            rgba(11, 10, 16, 0.91) 42%,
+            rgba(11, 10, 16, 0.88) 100%);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
     }
 
     html.light .kw-auth-glass__veil {
-        background: radial-gradient(90% 60% at 50% 24%, rgba(250, 249, 252, 0.92) 0%, rgba(250, 249, 252, 0.86) 65%, rgba(250, 249, 252, 0.94) 100%);
+        background: linear-gradient(180deg,
+            rgba(250, 249, 252, 0.96) 0%,
+            rgba(250, 249, 252, 0.93) 42%,
+            rgba(250, 249, 252, 0.91) 100%);
     }
 
     .kw-auth-form-pane {
@@ -5850,7 +5894,7 @@ html.light .kw-auth-stage__lead {
         inset 0 1px 0 rgba(255, 255, 255, 0.14);
     backdrop-filter: blur(28px) saturate(180%);
     -webkit-backdrop-filter: blur(28px) saturate(180%);
-    padding: clamp(26px, 3.6vw, 34px);
+    padding: clamp(20px, 2.5vw, 28px);
 }
 
 html.light .kw-auth-card {
@@ -5901,8 +5945,8 @@ html.light .kw-auth-card {
 
 :where(html.light) .kw-auth-card .kw-input:focus {
     background: #FFFFFF;
-    border-color: var(--kw-accent);
-    box-shadow: 0 0 0 3px rgba(91, 60, 224, 0.20);
+    border-color: #5B3CE0;
+    box-shadow: 0 0 0 3px rgba(91, 60, 224, 0.24), inset 0 0 0 0.5px #5B3CE0;
 }
 
 .kw-auth-card .kw-input[aria-invalid="true"],
@@ -5955,11 +5999,11 @@ html.light .kw-auth-card .kw-help {
 /* Forgot Password Apple Inset Info List */
 .kw-auth-hero-icon {
     display: inline-flex;
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     align-items: center;
     justify-content: center;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
     border: 1px solid var(--kw-accent-border);
     border-radius: 12px;
     background: var(--kw-accent-tint);
@@ -5968,12 +6012,12 @@ html.light .kw-auth-card .kw-help {
 }
 
 .kw-auth-hero-icon svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
 }
 
 .kw-auth-inset-list {
-    margin: 18px 0 0;
+    margin: 14px 0 0;
     padding: 0;
     list-style: none;
     border: 1px solid var(--kw-border);
@@ -5987,7 +6031,7 @@ html.light .kw-auth-card .kw-help {
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 11px 14px;
+    padding: 9px 13px;
     font-size: 13px;
     line-height: 1.45;
 }
@@ -6070,8 +6114,8 @@ html.light .kw-auth__head p {
 .kw-auth__form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    margin-top: 20px;
+    gap: 12px;
+    margin-top: 16px;
 }
 
 .kw-auth__form .kw-label {
@@ -6169,19 +6213,19 @@ html.light .kw-auth-card .kw-btn--primary.kw-auth__submit:hover:not(:disabled) {
 }
 
 .kw-auth__note {
-    margin: 14px 0 0;
+    margin: 12px 0 0;
     border: 1px solid var(--kw-accent-border);
     border-radius: var(--kw-radius-sm);
     background: var(--kw-accent-tint);
-    padding: 11px 13px;
+    padding: 9px 12px;
     color: var(--kw-accent-text);
     font-size: 12.5px;
-    line-height: 1.55;
+    line-height: 1.45;
 }
 
 .kw-auth__footer {
-    margin: 20px 0 0;
-    padding-top: 16px;
+    margin: 14px 0 0;
+    padding-top: 12px;
     border-top: 1px solid var(--kw-border-soft);
     color: #A5A0BA;
     font-size: 13.5px;
@@ -6212,15 +6256,17 @@ html.light .kw-auth__footer {
 
 .kw-auth__legal {
     max-width: 428px;
-    margin: 16px 0 0;
-    color: #B8B3CC;
+    margin: 12px 0 0;
+    color: #C2BDD6;
     font-size: 12px;
-    line-height: 1.55;
+    line-height: 1.5;
     text-align: center;
+    text-shadow: 0 1px 10px rgba(11, 10, 16, 0.85);
 }
 
 html.light .kw-auth__legal {
-    color: #4D4863;
+    color: #46425A;
+    text-shadow: 0 1px 8px rgba(250, 249, 252, 0.90);
 }
 
 .kw-auth__theme {
@@ -6230,21 +6276,23 @@ html.light .kw-auth__legal {
     right: 16px;
     width: 40px;
     height: 40px;
-    border-color: rgba(255, 255, 255, 0.14);
-    background: rgba(23, 22, 30, 0.78);
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(19, 18, 27, 0.88);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
 }
 
 .kw-auth__theme:hover {
-    border-color: rgba(255, 255, 255, 0.24);
-    background: rgba(36, 35, 48, 0.90);
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(36, 35, 48, 0.94);
     color: var(--kw-text);
 }
 
 html.light .kw-auth__theme {
-    border-color: rgba(20, 18, 31, 0.14);
-    background: rgba(255, 255, 255, 0.84);
+    border-color: rgba(20, 18, 31, 0.16);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 4px 14px rgba(20, 18, 31, 0.10);
 }
 
 html.light .kw-auth__theme:hover {
@@ -6412,8 +6460,13 @@ html.light .kw-auth__theme:hover {
 
 .kw-split {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+    min-width: 0;
+}
+
+.kw-dash-col {
+    min-width: 0;
 }
 
 @media (min-width: 1100px) {
@@ -6584,6 +6637,9 @@ html.light .kw-auth__theme:hover {
 
     .kw-main {
         margin-inline-start: 0;
+        width: 100%;
+        max-width: 100%;
+        transition: none;
     }
 
     .kw-topbar .kw-mobile-menu {
@@ -6673,6 +6729,10 @@ html.light .kw-auth__theme:hover {
         height: 225px;
     }
 
+    .kw-card--chart .kw-card__body {
+        min-height: 288px;
+    }
+
     .kw-chart-card__head {
         gap: 8px;
     }
@@ -6721,9 +6781,27 @@ html.light .kw-auth__theme:hover {
 
 @media (max-width: 520px) {
     .kw-chart-card__controls {
+        flex: 1 1 100%;
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
         justify-content: space-between;
         margin-inline-start: 0;
+        gap: 6px;
+    }
+}
+
+@media (max-width: 420px) {
+    .kw-chart-avg {
+        padding: 4px 8px;
+        font-size: 11.5px;
+        gap: 4px;
+    }
+
+    .kw-period-switch__btn {
+        padding: 3px 7px;
+        font-size: 11.5px;
+        min-height: 26px;
     }
 }
 

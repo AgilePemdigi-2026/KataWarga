@@ -501,7 +501,6 @@ def toggle_active_view(request, pk):
     return redirect("accounts:kelola_role")
 
 
-
 # SWITCH ROLE (KHUSUS DEVELOPMENT)
 @login_required
 def switch_acting_role_view(request):
