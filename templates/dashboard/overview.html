@@ -326,69 +326,143 @@
         <div class="kw-stack kw-dash-col">
 
             <!-- REVIEW SENTIMENT CHART -->
-            <section class="kw-card kw-card--chart">
+            <section
+                class="kw-card kw-card--chart"
+                data-dashboard-chart
+                data-chart-endpoint="{% url 'dashboard:sentiment_trend_api' %}"
+                aria-labelledby="dashboard-chart-title"
+            >
 
-                <div class="kw-card__head">
-                    <div>
-                        <h2 class="kw-card__title">
-                            Review Sentiment vs. User Story Generation
+                <div class="kw-card__head kw-chart-card__head">
+                    <div class="kw-chart-card__top">
+                        <h2 class="kw-card__title" id="dashboard-chart-title">
+                            Review Sentiment vs. User Story
                         </h2>
-                        <p class="kw-card__desc">
-                            Enam bulan terakhir. Sentimen memakai skala 0–5;
-                            jumlah User Story memakai sumbu kanan.
-                        </p>
+
+                        <div class="kw-chart-card__controls">
+                            <div
+                                class="kw-chart-avg"
+                                data-chart-avg-pill
+                                aria-live="polite"
+                                aria-label="{% if metrics.tren.avg_rating is not None %}Rata-rata rating {{ metrics.tren.period_label }}: {{ metrics.tren.avg_rating|floatformat:'1u' }} dari 5{% else %}Rata-rata rating belum tersedia{% endif %}"
+                            >
+                                <span class="kw-chart-avg__label">Avg Rating:</span>
+                                <strong class="kw-chart-avg__value kw-tabular" data-chart-avg-value>{% if metrics.tren.avg_rating is not None %}{{ metrics.tren.avg_rating|floatformat:"1u" }}{% else %}—{% endif %}</strong>
+                                <svg
+                                    class="kw-chart-avg__star"
+                                    data-chart-avg-star
+                                    aria-hidden="true"
+                                    {% if metrics.tren.avg_rating is None %}hidden{% endif %}
+                                >
+                                    <use href="#icon-star"></use>
+                                </svg>
+                            </div>
+
+                            <div
+                                class="kw-period-switch"
+                                role="group"
+                                aria-label="Rentang waktu grafik"
+                                data-chart-periods
+                            >
+                                <button
+                                    type="button"
+                                    class="kw-period-switch__btn{% if metrics.tren.range == '7D' %} is-active{% endif %}"
+                                    data-chart-range="7D"
+                                    aria-pressed="{% if metrics.tren.range == '7D' %}true{% else %}false{% endif %}"
+                                    aria-label="7 hari terakhir"
+                                >7D</button>
+                                <button
+                                    type="button"
+                                    class="kw-period-switch__btn{% if metrics.tren.range == '1M' %} is-active{% endif %}"
+                                    data-chart-range="1M"
+                                    aria-pressed="{% if metrics.tren.range == '1M' %}true{% else %}false{% endif %}"
+                                    aria-label="30 hari terakhir"
+                                >1M</button>
+                                <button
+                                    type="button"
+                                    class="kw-period-switch__btn{% if metrics.tren.range|default:'6M' == '6M' %} is-active{% endif %}"
+                                    data-chart-range="6M"
+                                    aria-pressed="{% if metrics.tren.range|default:'6M' == '6M' %}true{% else %}false{% endif %}"
+                                    aria-label="6 bulan terakhir"
+                                >6M</button>
+                                <button
+                                    type="button"
+                                    class="kw-period-switch__btn{% if metrics.tren.range == '1Y' %} is-active{% endif %}"
+                                    data-chart-range="1Y"
+                                    aria-pressed="{% if metrics.tren.range == '1Y' %}true{% else %}false{% endif %}"
+                                    aria-label="1 tahun terakhir"
+                                >1Y</button>
+                            </div>
+                        </div>
                     </div>
 
-                    {% if metrics.tren.has_data %}
-                    <span class="kw-status-dot-label kw-status-dot-label--success">
-                        Data tersedia
-                    </span>
-                    {% else %}
-                    <span class="kw-status-dot-label kw-status-dot-label--neutral">
-                        Belum ada data
-                    </span>
-                    {% endif %}
+                    <p class="kw-card__desc kw-chart-card__desc">
+                        Perbandingan rata-rata rating ulasan dan jumlah User Story yang dibuat.
+                    </p>
                 </div>
 
                 <div class="kw-card__body">
+                    <p class="kw-sr-only" data-chart-live-status aria-live="polite"></p>
+                    <p class="kw-chart-error" data-chart-error role="status" aria-live="polite" hidden></p>
 
-                    {% if metrics.tren.has_data %}
+                    <div class="kw-chart-panel" data-chart-panel {% if not metrics.tren.has_data %}hidden{% endif %}>
+                        <div class="kw-chart-wrap">
+                            <div
+                                class="kw-chart"
+                                data-chart-canvas
+                                {% if metrics.tren.has_data %}data-chart-source="dashboard-chart-data"{% endif %}
+                            ></div>
+                        </div>
 
-                    <div class="kw-chart-wrap">
-                        <div
-                            class="kw-chart"
-                            data-chart-source="dashboard-chart-data"
-                        ></div>
+                        <div class="kw-legend" aria-label="Legenda grafik">
+                            <span class="kw-legend__item">
+                                <svg
+                                    class="kw-legend__glyph"
+                                    viewBox="0 0 22 12"
+                                    width="22"
+                                    height="12"
+                                    aria-hidden="true"
+                                >
+                                    <line
+                                        x1="1"
+                                        y1="6"
+                                        x2="21"
+                                        y2="6"
+                                        stroke="var(--kw-chart-sentiment)"
+                                        stroke-width="2.5"
+                                        stroke-linecap="round"
+                                    ></line>
+                                    <circle
+                                        cx="11"
+                                        cy="6"
+                                        r="4"
+                                        fill="var(--kw-chart-sentiment)"
+                                        stroke="var(--kw-surface)"
+                                        stroke-width="1.5"
+                                    ></circle>
+                                </svg>
+                                <span>Rata-rata sentimen (0–5)</span>
+                            </span>
+
+                            <span class="kw-legend__item">
+                                <svg
+                                    class="kw-legend__glyph"
+                                    viewBox="0 0 14 12"
+                                    width="14"
+                                    height="12"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M2 12V4.5A2.5 2.5 0 0 1 4.5 2h5A2.5 2.5 0 0 1 12 4.5V12Z"
+                                        fill="var(--kw-chart-story)"
+                                    ></path>
+                                </svg>
+                                <span>User Story dibuat</span>
+                            </span>
+                        </div>
                     </div>
 
-                    <div class="kw-legend">
-                        <span class="kw-legend__item">
-                            <span
-                                class="kw-legend__swatch"
-                                style="background:var(--kw-accent)"
-                            ></span>
-                            Rata-rata sentimen (skala 0–5)
-                        </span>
-
-                        <span class="kw-legend__item">
-                            <span
-                                class="kw-legend__swatch"
-                                style="background:var(--kw-success)"
-                            ></span>
-                            User Story dibuat
-                        </span>
-                    </div>
-
-                    <p class="kw-chart-caption">
-                        Sumbu kiri menampilkan rata-rata rating ulasan; sumbu kanan
-                        menampilkan jumlah User Story yang dibuat pada bulan yang sama.
-                    </p>
-
-                    {{ metrics.chart_data|json_script:"dashboard-chart-data" }}
-
-                    {% else %}
-
-                    <div class="kw-empty">
+                    <div class="kw-empty" data-chart-empty {% if metrics.tren.has_data %}hidden{% endif %}>
                         <span class="kw-empty__icon">
                             <svg aria-hidden="true">
                                 <use href="#icon-chart"></use>
@@ -399,9 +473,8 @@
                             Tren belum dapat ditampilkan
                         </p>
 
-                        <p class="kw-empty__text">
-                            Belum ada ulasan bertanggal atau User Story
-                            pada enam bulan terakhir.
+                        <p class="kw-empty__text" data-chart-empty-text>
+                            {{ metrics.tren.empty_message|default:"Belum ada ulasan bertanggal atau User Story pada enam bulan terakhir." }}
                         </p>
 
                         {% if is_re %}
@@ -417,6 +490,8 @@
                         {% endif %}
                     </div>
 
+                    {% if metrics.tren.has_data %}
+                    {{ metrics.chart_data|json_script:"dashboard-chart-data" }}
                     {% endif %}
                 </div>
             </section>

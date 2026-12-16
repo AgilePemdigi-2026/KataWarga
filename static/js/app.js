@@ -1088,68 +1088,58 @@
     }
 
     /* ---------------------------------------------------------------------
-       Upgraded Dependency-Free Combo Chart
-       - Secondary series: subtle rounded vertical bars (User Story count)
-       - Primary series: smooth cubic Bezier curve + gradient area fill
-       - Vertical crosshair + Source Code Pro tabular tooltip
+       Upgraded Dependency-Free Dual-Axis Combo Chart & Period Switcher
+       - Synchronized 6-gridline dual axes (Sentimen 0-5 | User Story)
+       - spanGaps: false contiguous runs + isolated dots
+       - Top-rounded bar <path>s, 9-layer Z-order, direct labels & collision guard
+       - Async range switching (7D/1M/6M/1Y) with AbortController + theme reactivity
        --------------------------------------------------------------------- */
     var chartUid = 0;
 
     function buildSvgElement(name, attributes) {
         var element = document.createElementNS("http://www.w3.org/2000/svg", name);
         Object.keys(attributes || {}).forEach(function (key) {
-            element.setAttribute(key, attributes[key]);
+            element.setAttribute(key, String(attributes[key]));
         });
         return element;
     }
 
-    function seriesUsesIntegerValues(item) {
-        return /story|cerita/i.test(String(item.unit || "")) ||
-            /story|cerita/i.test(String(item.name || ""));
+    function parseOptionalNumber(rawVal) {
+        if (rawVal === null || rawVal === undefined || rawVal === "") return null;
+        var num = Number(rawVal);
+        return Number.isFinite(num) ? num : null;
     }
 
-    function formatChartValue(value, integerOnly) {
-        var number = Number(value);
-        if (!Number.isFinite(number)) return "0";
-        if (integerOnly) return String(Math.round(number));
-        var rounded = Math.round(number * 10) / 10;
-        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+    function clampNumber(value, min, max) {
+        return Math.max(min, Math.min(max, value));
     }
 
-    function niceAxisStep(rawStep, integerOnly) {
-        if (!Number.isFinite(rawStep) || rawStep <= 0) return 1;
-        var magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-        var residual = rawStep / magnitude;
-        var niceResidual;
-
-        if (residual <= 1) niceResidual = 1;
-        else if (residual <= 2) niceResidual = 2;
-        else if (residual <= 2.5) niceResidual = 2.5;
-        else if (residual <= 5) niceResidual = 5;
-        else niceResidual = 10;
-
-        var step = niceResidual * magnitude;
-        if (integerOnly) step = Math.max(1, Math.round(step));
-        return step;
-    }
-
-    function buildAxisTicks(maxValue, integerOnly) {
-        var max = Math.max(Number(maxValue) || 0, 1);
-        var step = niceAxisStep(max / 5, integerOnly);
-        var top = Math.ceil(max / step) * step;
-        if (top <= 0) top = step;
-
-        var ticks = [];
-        for (var value = 0; value <= top + step * 0.001; value += step) {
-            ticks.push(Math.round(value * 1000) / 1000);
-            if (ticks.length > 24) break;
+    function findChartSeries(payload, key, fallbackIndex) {
+        var list = payload && Array.isArray(payload.series) ? payload.series : [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && list[i].key === key) return list[i];
         }
-        return { ticks: ticks, top: top };
+        return list[fallbackIndex] || null;
+    }
+
+    function splitContiguousRuns(points) {
+        var runs = [];
+        var current = [];
+        for (var i = 0; i < points.length; i++) {
+            if (points[i]) {
+                current.push(points[i]);
+            } else if (current.length) {
+                runs.push(current);
+                current = [];
+            }
+        }
+        if (current.length) runs.push(current);
+        return runs;
     }
 
     function buildSmoothPath(points, minY, maxY) {
         if (!points.length) return "";
-        if (points.length === 1) return "M " + points[0].x + " " + points[0].y;
+        if (points.length === 1) return "M " + points[0].x.toFixed(2) + " " + points[0].y.toFixed(2);
 
         var d = "M " + points[0].x.toFixed(2) + " " + points[0].y.toFixed(2);
         for (var i = 0; i < points.length - 1; i++) {
@@ -1164,8 +1154,8 @@
             var cp2y = p2.y - (p3.y - p1.y) / 6;
 
             // Clamp control points so smooth curve never overshoots baseline or ceiling
-            cp1y = Math.max(minY, Math.min(maxY, cp1y));
-            cp2y = Math.max(minY, Math.min(maxY, cp2y));
+            cp1y = clampNumber(cp1y, minY, maxY);
+            cp2y = clampNumber(cp2y, minY, maxY);
 
             d += " C " +
                 cp1x.toFixed(2) + " " + cp1y.toFixed(2) + ", " +
@@ -1175,97 +1165,235 @@
         return d;
     }
 
-    function resolveSeriesColor(item, seriesIndex) {
-        if (seriesIndex === 0) return cssVar("--kw-accent", item.color || "#7C5CFA");
-        if (seriesIndex === 1) return cssVar("--kw-success", item.color || "#34D399");
-        return item.color || cssVar("--kw-info", "#60A5FA");
+    function buildRoundedTopBarPath(x, top, width, bottom, radius) {
+        var right = x + width;
+        var r = Math.max(0, Math.min(radius, width / 2, bottom - top));
+        return (
+            "M " + x.toFixed(2) + " " + bottom.toFixed(2) +
+            " L " + x.toFixed(2) + " " + (top + r).toFixed(2) +
+            " A " + r.toFixed(2) + " " + r.toFixed(2) + " 0 0 1 " + (x + r).toFixed(2) + " " + top.toFixed(2) +
+            " L " + (right - r).toFixed(2) + " " + top.toFixed(2) +
+            " A " + r.toFixed(2) + " " + r.toFixed(2) + " 0 0 1 " + right.toFixed(2) + " " + (top + r).toFixed(2) +
+            " L " + right.toFixed(2) + " " + bottom.toFixed(2) + " Z"
+        );
+    }
+
+    function selectVisibleLabelMask(values, isValidFn, slotWidth, xFor) {
+        var mask = new Array(values.length);
+        for (var i = 0; i < mask.length; i++) mask[i] = false;
+
+        if (slotWidth < 18) return mask;
+
+        if (slotWidth >= 28) {
+            for (var j = 0; j < values.length; j++) {
+                if (isValidFn(values[j])) mask[j] = true;
+            }
+            return mask;
+        }
+
+        // Narrow slots (18 <= slotWidth < 28): keep key extrema & endpoints >= 34px apart
+        var validIndices = [];
+        var maxIdx = -1;
+        var minIdx = -1;
+        for (var k = 0; k < values.length; k++) {
+            if (!isValidFn(values[k])) continue;
+            validIndices.push(k);
+            if (maxIdx === -1 || values[k] > values[maxIdx]) maxIdx = k;
+            if (minIdx === -1 || values[k] < values[minIdx]) minIdx = k;
+        }
+        if (!validIndices.length) return mask;
+
+        var firstIdx = validIndices[0];
+        var lastIdx = validIndices[validIndices.length - 1];
+        var candidates = [maxIdx, minIdx, firstIdx, lastIdx];
+        var acceptedX = [];
+
+        candidates.forEach(function (idx) {
+            if (idx < 0 || mask[idx]) return;
+            var cx = xFor(idx);
+            var crowded = acceptedX.some(function (ax) {
+                return Math.abs(cx - ax) < 34;
+            });
+            if (!crowded) {
+                mask[idx] = true;
+                acceptedX.push(cx);
+            }
+        });
+
+        return mask;
     }
 
     function initCharts() {
         var rerenders = [];
 
-        document.querySelectorAll("[data-chart-source]").forEach(function (container) {
-            var source = document.getElementById(container.dataset.chartSource);
-            if (!source) return;
+        document.querySelectorAll("[data-dashboard-chart]").forEach(function (card) {
+            var endpoint = card.dataset.chartEndpoint || "";
+            var chartPanel = card.querySelector("[data-chart-panel]");
+            var emptyPanel = card.querySelector("[data-chart-empty]");
+            var emptyTextNode = card.querySelector("[data-chart-empty-text]");
+            var container = card.querySelector("[data-chart-canvas]") ||
+                card.querySelector("[data-chart-source]") ||
+                card.querySelector(".kw-chart");
+            var avgPill = card.querySelector("[data-chart-avg-pill]");
+            var avgValueNode = card.querySelector("[data-chart-avg-value]");
+            var avgStarNode = card.querySelector("[data-chart-avg-star]");
+            var periodGroup = card.querySelector("[data-chart-periods]");
+            var periodButtons = periodGroup
+                ? Array.prototype.slice.call(
+                    periodGroup.querySelectorAll("[data-chart-range], [data-chart-period]")
+                )
+                : [];
+            var liveStatusNode = card.querySelector("[data-chart-live-status]");
+            var errorNode = card.querySelector("[data-chart-error]");
 
-            var payload;
-            try {
-                payload = JSON.parse(source.textContent);
-            } catch (error) {
-                return;
+            if (!container) return;
+
+            function buttonRange(btn) {
+                return String(btn.dataset.chartRange || btn.dataset.chartPeriod || "").trim().toUpperCase();
             }
 
-            var labels = payload.labels || [];
-            var series = payload.series || [];
-            if (!labels.length || !series.length) return;
-
-            var primarySeries = series[0];
-            var secondarySeries = series.length > 1 ? series[1] : null;
-            var primaryInteger = seriesUsesIntegerValues(primarySeries);
-            var secondaryInteger = secondarySeries ? seriesUsesIntegerValues(secondarySeries) : false;
-
-            var primaryMax = Number(primarySeries.max) || 0;
-            (primarySeries.values || []).forEach(function (value) {
-                primaryMax = Math.max(primaryMax, Number(value) || 0);
-            });
-            if (primaryMax <= 0) primaryMax = 1;
-
-            var secondaryMax = 0;
-            if (secondarySeries) {
-                secondaryMax = Number(secondarySeries.max) || 0;
-                (secondarySeries.values || []).forEach(function (value) {
-                    secondaryMax = Math.max(secondaryMax, Number(value) || 0);
-                });
-                if (secondaryMax <= 0) secondaryMax = 1;
+            var initialPayload = null;
+            if (container.dataset.chartSource) {
+                var source = document.getElementById(container.dataset.chartSource);
+                if (source) {
+                    try {
+                        initialPayload = JSON.parse(source.textContent);
+                    } catch (error) {
+                        initialPayload = null;
+                    }
+                }
             }
 
-            var primaryAxis = buildAxisTicks(primaryMax, primaryInteger);
-            var secondaryAxis = secondarySeries ? buildAxisTicks(secondaryMax, secondaryInteger) : null;
+            var activeBtn = periodButtons.find(function (btn) {
+                return btn.classList.contains("is-active") || btn.getAttribute("aria-pressed") === "true";
+            }) || periodButtons[0] || null;
+
+            var state = {
+                payload: initialPayload,
+                committedRange: String(
+                    (initialPayload && (initialPayload.range || initialPayload.period)) ||
+                    (activeBtn && buttonRange(activeBtn)) ||
+                    "6M"
+                ).toUpperCase(),
+                controller: null,
+                requestSeq: 0,
+                hasError: false
+            };
 
             var renderTimer = null;
             var lastSize = "";
             var gradId = "kw-chart-grad-" + (++chartUid);
 
+            function setActiveButton(rangeKey) {
+                periodButtons.forEach(function (btn) {
+                    var active = buttonRange(btn) === rangeKey;
+                    btn.classList.toggle("is-active", active);
+                    btn.setAttribute("aria-pressed", String(active));
+                });
+            }
+
+            function updateAvgPill(payload) {
+                var avg = parseOptionalNumber(payload ? payload.avg_rating : null);
+                var periodLabel = (payload && payload.period_label) ? String(payload.period_label) : "";
+                if (avg !== null) {
+                    var formatted = avg.toFixed(1);
+                    if (avgValueNode) avgValueNode.textContent = formatted;
+                    if (avgStarNode) avgStarNode.hidden = false;
+                    if (avgPill) {
+                        avgPill.setAttribute(
+                            "aria-label",
+                            "Rata-rata rating " + (periodLabel ? periodLabel + ": " : "") + formatted + " dari 5"
+                        );
+                    }
+                } else {
+                    if (avgValueNode) avgValueNode.textContent = "—";
+                    if (avgStarNode) avgStarNode.hidden = true;
+                    if (avgPill) avgPill.setAttribute("aria-label", "Rata-rata rating belum tersedia");
+                }
+            }
+
             function render() {
+                var payload = state.payload;
+                if (!payload || payload.has_data === false) return;
+                if (chartPanel && chartPanel.hidden) return;
+
+                var chartData = payload.chart_data || payload;
+                var labels = Array.isArray(chartData.labels) ? chartData.labels : [];
+                var tooltipLabels = Array.isArray(chartData.tooltip_labels)
+                    ? chartData.tooltip_labels
+                    : (Array.isArray(chartData.full_labels) ? chartData.full_labels : labels);
+                var sentimentSeries = findChartSeries(chartData, "sentiment", 0);
+                var storySeries = findChartSeries(chartData, "stories", 1);
+                if (!labels.length || !sentimentSeries) return;
+
+                var colCount = labels.length;
+                var sentRaw = Array.isArray(sentimentSeries.values) ? sentimentSeries.values : [];
+                var storyRaw = storySeries && Array.isArray(storySeries.values) ? storySeries.values : [];
+
+                var sentimentValues = [];
+                var storyValues = [];
+                var maxUserStory = 0;
+
+                for (var idx = 0; idx < colCount; idx++) {
+                    var sVal = parseOptionalNumber(sentRaw[idx]);
+                    sentimentValues.push(sVal === null ? null : clampNumber(sVal, 0, 5));
+
+                    var bVal = parseOptionalNumber(storyRaw[idx]);
+                    var safeStory = bVal === null ? 0 : Math.max(0, Math.round(bVal));
+                    storyValues.push(safeStory);
+                    if (safeStory > maxUserStory) maxUserStory = safeStory;
+                }
+
+                // Synchronized 5-interval (6-line) dual axes
+                var rightMax = Math.max(5, Math.ceil(maxUserStory / 5) * 5);
+                var rightStep = rightMax / 5;
+
                 var width = Math.max(container.clientWidth || 0, 320);
-                var height = Math.max(container.clientHeight || 0, 240);
+                var height = Math.max(container.clientHeight || 0, 225);
                 var padding = {
-                    top: 28,
-                    right: secondarySeries ? 48 : 24,
-                    bottom: 36,
-                    left: 44
+                    top: 40,
+                    right: Math.max(36, 16 + String(rightMax).length * 8),
+                    bottom: 34,
+                    left: 34
                 };
-                var plotWidth = Math.max(width - padding.left - padding.right, 120);
+                var plotWidth = Math.max(width - padding.left - padding.right, 100);
                 var plotHeight = Math.max(height - padding.top - padding.bottom, 100);
                 var baselineY = padding.top + plotHeight;
 
-                var primaryColor = resolveSeriesColor(primarySeries, 0);
-                var secondaryColor = secondarySeries ? resolveSeriesColor(secondarySeries, 1) : null;
-
-                function yFor(value, top) {
-                    return padding.top + plotHeight - (Number(value) / top) * plotHeight;
-                }
-
-                // Pad x coordinates nicely so bars never clip against left/right axes
-                var colCount = labels.length;
                 var slotWidth = plotWidth / Math.max(colCount, 1);
+                var barWidth = Math.max(4, Math.min(32, slotWidth * 0.60));
+
                 function xFor(index) {
                     return colCount === 1
                         ? padding.left + plotWidth / 2
                         : padding.left + slotWidth * index + slotWidth / 2;
                 }
 
+                function yForSentiment(value) {
+                    return baselineY - (clampNumber(value, 0, 5) / 5) * plotHeight;
+                }
+
+                function yForStories(value) {
+                    return baselineY - (Math.max(0, value) / rightMax) * plotHeight;
+                }
+
+                var sentimentColor = cssVar("--kw-chart-sentiment", "#A78BFA");
+                var sentimentStopColor = cssVar("--kw-chart-sentiment-stop", sentimentColor);
+                var areaOpacity = cssVar("--kw-chart-area-opacity", "0.24");
+                var storyColor = cssVar("--kw-chart-story", "#34D399");
+                var ariaLabel = chartData.aria_label || payload.aria_label || "Grafik tren sentimen dan user story";
+
                 var svg = buildSvgElement("svg", {
                     viewBox: "0 0 " + width + " " + height,
                     role: "img",
-                    "aria-label": payload.aria_label || "Grafik tren bulanan"
+                    "aria-label": ariaLabel
                 });
 
-                var title = buildSvgElement("title", {});
-                title.textContent = payload.aria_label || "Grafik tren bulanan";
-                svg.appendChild(title);
+                var titleEl = buildSvgElement("title", {});
+                titleEl.textContent = ariaLabel;
+                svg.appendChild(titleEl);
 
-                // Vertical soft gradient for primary series area fill
+                // Vertical gradient definition for sentiment area fill
                 var defs = buildSvgElement("defs", {});
                 var gradient = buildSvgElement("linearGradient", {
                     id: gradId,
@@ -1276,255 +1404,435 @@
                 });
                 gradient.appendChild(buildSvgElement("stop", {
                     offset: "0%",
-                    "stop-color": primaryColor,
-                    "stop-opacity": "0.24"
+                    "stop-color": sentimentStopColor,
+                    "stop-opacity": areaOpacity
                 }));
                 gradient.appendChild(buildSvgElement("stop", {
                     offset: "100%",
-                    "stop-color": primaryColor,
+                    "stop-color": sentimentStopColor,
                     "stop-opacity": "0.0"
                 }));
                 defs.appendChild(gradient);
                 svg.appendChild(defs);
 
-                if (secondarySeries) {
-                    var leftTitle = buildSvgElement("text", {
-                        x: padding.left,
-                        y: 13,
-                        "text-anchor": "start",
-                        class: "kw-chart-axis-title"
-                    });
-                    leftTitle.textContent = "Sentimen";
-                    svg.appendChild(leftTitle);
+                // Exact 9-layer back-to-front <g> hierarchy
+                var layerAxes = buildSvgElement("g", { class: "kw-chart-layer-axes" });
+                var layerCrosshair = buildSvgElement("g", { class: "kw-chart-layer-crosshair" });
+                var layerBars = buildSvgElement("g", { class: "kw-chart-layer-bars" });
+                var layerBarLabels = buildSvgElement("g", { class: "kw-chart-layer-bar-labels" });
+                var layerArea = buildSvgElement("g", { class: "kw-chart-layer-area" });
+                var layerLine = buildSvgElement("g", { class: "kw-chart-layer-line" });
+                var layerPoints = buildSvgElement("g", { class: "kw-chart-layer-points" });
+                var layerSentLabels = buildSvgElement("g", { class: "kw-chart-layer-sent-labels" });
+                var layerHits = buildSvgElement("g", { class: "kw-chart-layer-hits" });
 
-                    var rightTitle = buildSvgElement("text", {
-                        x: width - padding.right,
-                        y: 13,
-                        "text-anchor": "end",
-                        class: "kw-chart-axis-title"
-                    });
-                    rightTitle.textContent = "User Story";
-                    svg.appendChild(rightTitle);
-                }
+                svg.appendChild(layerAxes);
+                svg.appendChild(layerCrosshair);
+                svg.appendChild(layerBars);
+                svg.appendChild(layerBarLabels);
+                svg.appendChild(layerArea);
+                svg.appendChild(layerLine);
+                svg.appendChild(layerPoints);
+                svg.appendChild(layerSentLabels);
+                svg.appendChild(layerHits);
 
-                primaryAxis.ticks.forEach(function (tick) {
-                    var y = yFor(tick, primaryAxis.top);
-                    svg.appendChild(buildSvgElement("line", {
-                        x1: padding.left,
-                        x2: width - padding.right,
-                        y1: y,
-                        y2: y,
-                        class: "kw-chart-grid"
+                // Layer 1: Color-coded dual axis titles, 6 synchronized gridlines & ticks, thinned X ticks
+                var leftTitle = buildSvgElement("text", {
+                    x: padding.left,
+                    y: 14,
+                    "text-anchor": "start",
+                    class: "kw-chart-axis-title kw-chart-axis-title--left"
+                });
+                leftTitle.textContent = "Sentimen";
+                layerAxes.appendChild(leftTitle);
+
+                var rightTitle = buildSvgElement("text", {
+                    x: width - padding.right,
+                    y: 14,
+                    "text-anchor": "end",
+                    class: "kw-chart-axis-title kw-chart-axis-title--right"
+                });
+                rightTitle.textContent = "User Story";
+                layerAxes.appendChild(rightTitle);
+
+                for (var gridIdx = 0; gridIdx <= 5; gridIdx++) {
+                    var gy = baselineY - (gridIdx / 5) * plotHeight;
+                    layerAxes.appendChild(buildSvgElement("line", {
+                        x1: padding.left.toFixed(2),
+                        x2: (width - padding.right).toFixed(2),
+                        y1: gy.toFixed(2),
+                        y2: gy.toFixed(2),
+                        class: gridIdx === 0 ? "kw-chart-grid kw-chart-grid--baseline" : "kw-chart-grid"
                     }));
 
-                    var label = buildSvgElement("text", {
-                        x: padding.left - 10,
-                        y: y + 4,
+                    var leftTick = buildSvgElement("text", {
+                        x: (padding.left - 10).toFixed(2),
+                        y: (gy + 4).toFixed(2),
                         "text-anchor": "end",
-                        class: "kw-chart-axis"
+                        class: "kw-chart-axis kw-chart-axis--left"
                     });
-                    label.textContent = formatChartValue(tick, primaryInteger);
-                    svg.appendChild(label);
-                });
+                    leftTick.textContent = String(gridIdx);
+                    layerAxes.appendChild(leftTick);
 
-                if (secondaryAxis) {
-                    secondaryAxis.ticks.forEach(function (tick) {
-                        var y = yFor(tick, secondaryAxis.top);
-                        var label = buildSvgElement("text", {
-                            x: width - padding.right + 10,
-                            y: y + 4,
-                            "text-anchor": "start",
-                            class: "kw-chart-axis"
-                        });
-                        label.textContent = formatChartValue(tick, secondaryInteger);
-                        svg.appendChild(label);
+                    var rightTick = buildSvgElement("text", {
+                        x: (width - padding.right + 10).toFixed(2),
+                        y: (gy + 4).toFixed(2),
+                        "text-anchor": "start",
+                        class: "kw-chart-axis kw-chart-axis--right"
                     });
+                    rightTick.textContent = String(gridIdx * rightStep);
+                    layerAxes.appendChild(rightTick);
                 }
 
-                labels.forEach(function (labelText, index) {
-                    var x = xFor(index);
-                    var label = buildSvgElement("text", {
-                        x: x,
-                        y: height - 9,
+                var minLabelStepPx = colCount > 15 ? 60 : 44;
+                var xTickStep = Math.max(1, Math.ceil(minLabelStepPx / slotWidth));
+                labels.forEach(function (labelText, i) {
+                    var showTick = (
+                        i === 0 ||
+                        i === colCount - 1 ||
+                        (i % xTickStep === 0 && (colCount - 1 - i) >= Math.ceil(xTickStep * 0.6))
+                    );
+                    if (!showTick) return;
+
+                    var xLabel = buildSvgElement("text", {
+                        x: xFor(i).toFixed(2),
+                        y: (height - 10).toFixed(2),
                         "text-anchor": "middle",
                         class: "kw-chart-axis"
                     });
-                    label.textContent = labelText;
-                    svg.appendChild(label);
+                    xLabel.textContent = String(labelText);
+                    layerAxes.appendChild(xLabel);
                 });
 
-                // Hover crosshair line
+                // Layer 2: Crosshair
                 var crosshair = buildSvgElement("line", {
-                    x1: padding.left,
-                    x2: padding.left,
-                    y1: padding.top,
-                    y2: baselineY,
+                    x1: padding.left.toFixed(2),
+                    x2: padding.left.toFixed(2),
+                    y1: padding.top.toFixed(2),
+                    y2: baselineY.toFixed(2),
                     class: "kw-chart-crosshair"
                 });
-                svg.appendChild(crosshair);
+                layerCrosshair.appendChild(crosshair);
 
-                // Secondary series: subtle rounded vertical bars
-                var barNodes = [];
-                if (secondarySeries && secondaryAxis) {
-                    var barWidth = Math.max(12, Math.min(34, slotWidth * 0.42));
-                    (secondarySeries.values || []).forEach(function (rawVal, index) {
-                        var val = Math.max(0, Number(rawVal) || 0);
-                        var y = yFor(val, secondaryAxis.top);
-                        var barH = Math.max(val > 0 ? 4 : 0, baselineY - y);
-                        var rect = buildSvgElement("rect", {
-                            x: (xFor(index) - barWidth / 2).toFixed(2),
-                            y: (baselineY - barH).toFixed(2),
-                            width: barWidth.toFixed(2),
-                            height: barH.toFixed(2),
-                            rx: "4",
-                            ry: "4",
-                            class: "kw-chart-bar",
-                            style: "fill:" + secondaryColor
-                        });
-                        svg.appendChild(rect);
-                        barNodes[index] = rect;
-                    });
+                // Precompute column coordinates & direct label visibility / collision positions
+                var barNodes = new Array(colCount);
+                var pointNodes = new Array(colCount);
+                var sentimentPoints = new Array(colCount);
+                var barTops = new Array(colCount);
+                var barHeights = new Array(colCount);
+
+                for (var c = 0; c < colCount; c++) {
+                    var cx = xFor(c);
+                    var sv = sentimentValues[c];
+                    sentimentPoints[c] = sv === null
+                        ? null
+                        : { index: c, x: cx, y: yForSentiment(sv), value: sv };
+
+                    var bv = storyValues[c];
+                    if (bv > 0) {
+                        var bh = Math.max(4, baselineY - yForStories(bv));
+                        barHeights[c] = bh;
+                        barTops[c] = baselineY - bh;
+                    } else {
+                        barHeights[c] = 0;
+                        barTops[c] = null;
+                    }
                 }
 
-                // Primary series: smooth cubic Bezier curve + vertical gradient area fill
-                var primaryPoints = (primarySeries.values || []).map(function (rawVal, index) {
-                    var val = Number(rawVal) || 0;
-                    return {
-                        x: xFor(index),
-                        y: yFor(val, primaryAxis.top),
-                        value: val
-                    };
-                });
+                var sentLabelMask = selectVisibleLabelMask(
+                    sentimentValues,
+                    function (v) { return v !== null; },
+                    slotWidth,
+                    xFor
+                );
+                var storyLabelMask = selectVisibleLabelMask(
+                    storyValues,
+                    function (v) { return v > 0; },
+                    slotWidth,
+                    xFor
+                );
 
-                if (primaryPoints.length > 1) {
-                    var smoothLine = buildSmoothPath(primaryPoints, padding.top, baselineY);
-                    var firstPt = primaryPoints[0];
-                    var lastPt = primaryPoints[primaryPoints.length - 1];
+                // Layer 3 & 4: Bars (top-rounded <path> when > 0) + Bar data labels (with collision guard)
+                // Layer 8 positions computed alongside for same-column vertical separation
+                var sentLabelYByCol = new Array(colCount);
+
+                for (var i = 0; i < colCount; i++) {
+                    var colX = xFor(i);
+                    var sPt = sentimentPoints[i];
+                    var bVal = storyValues[i];
+                    var barTopY = barTops[i];
+                    var barH = barHeights[i];
+
+                    var sentLabelY = sPt ? (sPt.y - 11) : null;
+                    var barLabelY = barTopY !== null ? (barTopY - 7) : null;
+
+                    if (sPt && barTopY !== null) {
+                        var dotY = sPt.y;
+                        if (Math.abs(barLabelY - dotY) < 14 || Math.abs(barLabelY - sentLabelY) < 14) {
+                            if (dotY <= barTopY + 8 && barH >= 22) {
+                                var insideY = Math.max(barTopY + 14, dotY + 16);
+                                if (insideY <= baselineY - 6) {
+                                    barLabelY = insideY;
+                                } else if (sentLabelY - 13 >= padding.top - 16) {
+                                    barLabelY = sentLabelY - 13;
+                                } else if (dotY + 18 <= baselineY) {
+                                    sentLabelY = dotY + 16;
+                                }
+                            } else if (dotY <= barTopY + 8) {
+                                if (sentLabelY - 13 >= padding.top - 16) {
+                                    barLabelY = sentLabelY - 13;
+                                } else if (dotY + 18 <= baselineY) {
+                                    sentLabelY = dotY + 16;
+                                }
+                            } else {
+                                if (dotY + 18 <= baselineY) {
+                                    sentLabelY = dotY + 16;
+                                } else {
+                                    barLabelY = Math.min(barTopY - 7, dotY - 14);
+                                }
+                            }
+                        }
+                    }
+
+                    sentLabelYByCol[i] = sentLabelY;
+
+                    if (bVal > 0 && barTopY !== null) {
+                        var barPath = buildSvgElement("path", {
+                            d: buildRoundedTopBarPath(
+                                colX - barWidth / 2,
+                                barTopY,
+                                barWidth,
+                                baselineY,
+                                6
+                            ),
+                            class: "kw-chart-bar"
+                        });
+                        layerBars.appendChild(barPath);
+                        barNodes[i] = barPath;
+
+                        if (storyLabelMask[i] && barLabelY !== null) {
+                            var barText = buildSvgElement("text", {
+                                x: colX.toFixed(2),
+                                y: barLabelY.toFixed(2),
+                                class: "kw-chart-data-label kw-chart-data-label--stories"
+                            });
+                            barText.textContent = String(Math.round(bVal));
+                            layerBarLabels.appendChild(barText);
+                        }
+                    }
+                }
+
+                // Layer 5 & 6: Contiguous non-null sentiment runs >= 2 (spanGaps: false)
+                var runs = splitContiguousRuns(sentimentPoints);
+                runs.forEach(function (run) {
+                    if (run.length < 2) return;
+                    var smoothLine = buildSmoothPath(run, padding.top, baselineY);
+                    var firstPt = run[0];
+                    var lastPt = run[run.length - 1];
                     var areaPath = smoothLine +
                         " L " + lastPt.x.toFixed(2) + " " + baselineY.toFixed(2) +
                         " L " + firstPt.x.toFixed(2) + " " + baselineY.toFixed(2) + " Z";
 
-                    svg.appendChild(buildSvgElement("path", {
+                    layerArea.appendChild(buildSvgElement("path", {
                         d: areaPath,
                         class: "kw-chart-area",
                         fill: "url(#" + gradId + ")"
                     }));
 
-                    svg.appendChild(buildSvgElement("path", {
+                    layerLine.appendChild(buildSvgElement("path", {
                         d: smoothLine,
-                        class: "kw-chart-line",
-                        style: "stroke:" + primaryColor
+                        class: "kw-chart-line"
                     }));
+                });
+
+                // Layer 7 & 8: Marker dots (including isolated 1-point runs) & sentiment labels
+                for (var pIdx = 0; pIdx < colCount; pIdx++) {
+                    var pt = sentimentPoints[pIdx];
+                    if (!pt) continue;
+
+                    var circle = buildSvgElement("circle", {
+                        cx: pt.x.toFixed(2),
+                        cy: pt.y.toFixed(2),
+                        r: "4.5",
+                        class: "kw-chart-point"
+                    });
+                    layerPoints.appendChild(circle);
+                    pointNodes[pIdx] = circle;
+
+                    if (sentLabelMask[pIdx] && sentLabelYByCol[pIdx] !== null) {
+                        var sentText = buildSvgElement("text", {
+                            x: pt.x.toFixed(2),
+                            y: sentLabelYByCol[pIdx].toFixed(2),
+                            class: "kw-chart-data-label kw-chart-data-label--sentiment"
+                        });
+                        sentText.textContent = pt.value.toFixed(1);
+                        layerSentLabels.appendChild(sentText);
+                    }
                 }
 
+                // XSS-safe tooltip (constructed solely via DOM nodes & textContent)
                 var tooltip = document.createElement("div");
                 tooltip.className = "kw-chart-tooltip";
                 tooltip.hidden = true;
 
-                var pointNodes = [];
-
                 function highlightIndex(index) {
-                    var pt = primaryPoints[index];
-                    if (!pt) return;
-
-                    crosshair.setAttribute("x1", pt.x.toFixed(2));
-                    crosshair.setAttribute("x2", pt.x.toFixed(2));
+                    var cx = xFor(index);
+                    crosshair.setAttribute("x1", cx.toFixed(2));
+                    crosshair.setAttribute("x2", cx.toFixed(2));
                     crosshair.classList.add("is-visible");
 
-                    pointNodes.forEach(function (node, i) {
-                        node.classList.toggle("is-active", i === index);
+                    pointNodes.forEach(function (node, idx) {
+                        if (!node) return;
+                        var active = idx === index;
+                        node.classList.toggle("is-active", active);
+                        node.setAttribute("r", active ? "6" : "4.5");
                     });
-                    barNodes.forEach(function (node, i) {
-                        if (node) node.classList.toggle("is-active", i === index);
+                    barNodes.forEach(function (node, idx) {
+                        if (node) node.classList.toggle("is-active", idx === index);
                     });
 
                     tooltip.textContent = "";
                     var heading = document.createElement("strong");
                     heading.className = "kw-chart-tooltip__title";
-                    heading.textContent = String(labels[index]);
+                    heading.textContent = String(tooltipLabels[index] || labels[index] || "");
                     tooltip.appendChild(heading);
 
-                    series.forEach(function (entry, sIdx) {
-                        var row = document.createElement("div");
-                        row.className = "kw-chart-tooltip__row";
+                    // Sentimen row
+                    var sRow = document.createElement("div");
+                    sRow.className = "kw-chart-tooltip__row";
+                    var sSwatch = document.createElement("span");
+                    sSwatch.className = "kw-chart-tooltip__swatch";
+                    sSwatch.style.background = sentimentColor;
+                    sRow.appendChild(sSwatch);
+                    var sName = document.createElement("span");
+                    sName.textContent = String(sentimentSeries.name || "Rata-rata sentimen");
+                    sRow.appendChild(sName);
+                    var sValNode = document.createElement("strong");
+                    var sVal = sentimentValues[index];
+                    if (sVal === null) {
+                        sValNode.className = "kw-chart-tooltip__value kw-chart-tooltip__value--muted";
+                        sValNode.textContent = "— (belum ada ulasan)";
+                    } else {
+                        sValNode.className = "kw-chart-tooltip__value";
+                        sValNode.textContent = sVal.toFixed(1) + " / 5";
+                    }
+                    sRow.appendChild(sValNode);
+                    tooltip.appendChild(sRow);
 
-                        var swatch = document.createElement("span");
-                        swatch.className = "kw-chart-tooltip__swatch";
-                        swatch.style.background = resolveSeriesColor(entry, sIdx);
-                        row.appendChild(swatch);
+                    // User Story row
+                    var bRow = document.createElement("div");
+                    bRow.className = "kw-chart-tooltip__row";
+                    var bSwatch = document.createElement("span");
+                    bSwatch.className = "kw-chart-tooltip__swatch";
+                    bSwatch.style.background = storyColor;
+                    bRow.appendChild(bSwatch);
+                    var bName = document.createElement("span");
+                    bName.textContent = String((storySeries && storySeries.name) || "User Story dibuat");
+                    bRow.appendChild(bName);
+                    var bValNode = document.createElement("strong");
+                    bValNode.className = "kw-chart-tooltip__value";
+                    bValNode.textContent = String(Math.round(storyValues[index])) + " story";
+                    bRow.appendChild(bValNode);
+                    tooltip.appendChild(bRow);
 
-                        var name = document.createElement("span");
-                        name.textContent = String(entry.name);
-                        row.appendChild(name);
-
-                        var value = document.createElement("strong");
-                        value.className = "kw-chart-tooltip__value";
-                        value.textContent = formatChartValue(
-                            entry.values[index],
-                            seriesUsesIntegerValues(entry)
-                        ) + (entry.unit ? " " + String(entry.unit) : "");
-                        row.appendChild(value);
-
-                        tooltip.appendChild(row);
-                    });
-
+                    // Measure & clamp inside container bounds; flip below if near top edge
+                    tooltip.style.visibility = "hidden";
                     tooltip.hidden = false;
-                    var leftPercent = width ? (pt.x / width) * 100 : 50;
-                    var topPercent = height ? (Math.min(pt.y, baselineY - 40) / height) * 100 : 35;
-                    tooltip.style.left = Math.min(Math.max(leftPercent, 20), 80) + "%";
-                    tooltip.style.top = Math.max(topPercent, 18) + "%";
+                    var tipW = tooltip.offsetWidth || 184;
+                    var tipH = tooltip.offsetHeight || 74;
+                    var halfW = tipW / 2;
+                    var minCenter = halfW + 8;
+                    var maxCenter = Math.max(minCenter, width - halfW - 8);
+                    var clampedCenter = clampNumber(cx, minCenter, maxCenter);
+
+                    var dotY = sentimentPoints[index] ? sentimentPoints[index].y : null;
+                    var barTopY = barTops[index];
+                    var anchorY = (dotY !== null && barTopY !== null)
+                        ? Math.min(dotY, barTopY)
+                        : (dotY !== null ? dotY : (barTopY !== null ? barTopY : baselineY - 30));
+
+                    var topPx = (anchorY - tipH - 12 < 0)
+                        ? Math.min(height - tipH - 6, anchorY + 14)
+                        : (anchorY - tipH - 12);
+
+                    tooltip.style.left = clampedCenter.toFixed(1) + "px";
+                    tooltip.style.top = Math.max(4, topPx).toFixed(1) + "px";
+                    tooltip.style.visibility = "";
                 }
 
                 function clearHighlight() {
                     crosshair.classList.remove("is-visible");
-                    pointNodes.forEach(function (node) { node.classList.remove("is-active"); });
-                    barNodes.forEach(function (node) { if (node) node.classList.remove("is-active"); });
+                    pointNodes.forEach(function (node) {
+                        if (!node) return;
+                        node.classList.remove("is-active");
+                        node.setAttribute("r", "4.5");
+                    });
+                    barNodes.forEach(function (node) {
+                        if (node) node.classList.remove("is-active");
+                    });
                     tooltip.hidden = true;
                 }
 
-                // Invisible full-column hit zones for effortless hover crosshair
-                labels.forEach(function (_label, index) {
-                    var hitRect = buildSvgElement("rect", {
-                        x: (padding.left + slotWidth * index).toFixed(2),
-                        y: padding.top,
-                        width: slotWidth.toFixed(2),
-                        height: plotHeight,
-                        class: "kw-chart-hit"
-                    });
-                    hitRect.addEventListener("mouseenter", function () { highlightIndex(index); });
-                    hitRect.addEventListener("mouseleave", clearHighlight);
-                    svg.appendChild(hitRect);
-                });
+                // Layer 9: Full-column hit zones & keyboard-focusable column targets
+                var focusableHits = [];
+                for (var hIdx = 0; hIdx < colCount; hIdx++) {
+                    (function (colIdx) {
+                        var hitAttrs = {
+                            x: (padding.left + slotWidth * colIdx).toFixed(2),
+                            y: padding.top.toFixed(2),
+                            width: slotWidth.toFixed(2),
+                            height: plotHeight.toFixed(2),
+                            class: "kw-chart-hit"
+                        };
 
-                // Focusable points on top for keyboard + click precision
-                primaryPoints.forEach(function (point, index) {
-                    var circle = buildSvgElement("circle", {
-                        cx: point.x.toFixed(2),
-                        cy: point.y.toFixed(2),
-                        r: "4",
-                        class: "kw-chart-point",
-                        style: "fill:" + primaryColor,
-                        tabindex: "0",
-                        role: "img",
-                        "aria-label": labels[index] + ": " +
-                            formatChartValue(point.value, primaryInteger) +
-                            (primarySeries.unit ? " " + String(primarySeries.unit) : "")
-                    });
+                        var hasBucketData = sentimentValues[colIdx] !== null || storyValues[colIdx] > 0;
+                        if (hasBucketData) {
+                            var labelFull = String(tooltipLabels[colIdx] || labels[colIdx] || "");
+                            var sentTextDesc = sentimentValues[colIdx] === null
+                                ? "belum ada ulasan"
+                                : sentimentValues[colIdx].toFixed(1) + " dari 5";
+                            hitAttrs.tabindex = "0";
+                            hitAttrs.role = "img";
+                            hitAttrs["aria-label"] = labelFull + ": sentimen " + sentTextDesc +
+                                ", " + Math.round(storyValues[colIdx]) + " user story";
+                        }
 
-                    circle.addEventListener("mouseenter", function () { highlightIndex(index); });
-                    circle.addEventListener("mouseleave", clearHighlight);
-                    circle.addEventListener("focus", function () { highlightIndex(index); });
-                    circle.addEventListener("blur", clearHighlight);
-                    circle.addEventListener("keydown", function (event) {
-                        if (event.key === "Escape") clearHighlight();
-                    });
-                    svg.appendChild(circle);
-                    pointNodes[index] = circle;
-                });
+                        var hitRect = buildSvgElement("rect", hitAttrs);
+                        hitRect.addEventListener("mouseenter", function () { highlightIndex(colIdx); });
+                        hitRect.addEventListener("click", function () { highlightIndex(colIdx); });
+                        hitRect.addEventListener("mouseleave", clearHighlight);
+
+                        if (hasBucketData) {
+                            focusableHits.push(hitRect);
+                            hitRect.addEventListener("focus", function () { highlightIndex(colIdx); });
+                            hitRect.addEventListener("blur", clearHighlight);
+                            hitRect.addEventListener("keydown", function (event) {
+                                if (event.key === "Escape") {
+                                    clearHighlight();
+                                    return;
+                                }
+                                if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                                    var pos = focusableHits.indexOf(hitRect);
+                                    if (pos === -1 || focusableHits.length < 2) return;
+                                    event.preventDefault();
+                                    var nextPos = event.key === "ArrowRight"
+                                        ? (pos + 1) % focusableHits.length
+                                        : (pos - 1 + focusableHits.length) % focusableHits.length;
+                                    focusableHits[nextPos].focus();
+                                }
+                            });
+                        }
+
+                        layerHits.appendChild(hitRect);
+                    })(hIdx);
+                }
+
+                svg.addEventListener("mouseleave", clearHighlight);
 
                 container.innerHTML = "";
                 container.appendChild(svg);
                 container.appendChild(tooltip);
+                lastSize = container.clientWidth + "x" + container.clientHeight;
             }
 
             function scheduleRender() {
@@ -1532,11 +1840,167 @@
                 renderTimer = window.requestAnimationFrame(render);
             }
 
-            render();
-            rerenders.push(scheduleRender);
+            function applyPayload(nextPayload) {
+                if (!nextPayload || typeof nextPayload !== "object") return;
+                var rangeKey = String(nextPayload.range || nextPayload.period || state.committedRange).toUpperCase();
+                state.payload = nextPayload;
+                state.committedRange = rangeKey;
+                setActiveButton(rangeKey);
+                updateAvgPill(nextPayload);
+
+                if (errorNode) {
+                    errorNode.hidden = true;
+                    errorNode.textContent = "";
+                }
+
+                var chartData = nextPayload.chart_data || nextPayload;
+                var labels = Array.isArray(chartData.labels) ? chartData.labels : [];
+                var sentSeries = findChartSeries(chartData, "sentiment", 0);
+                var storySeries = findChartSeries(chartData, "stories", 1);
+                var inferredHasData = Boolean(
+                    labels.length && (
+                        (sentSeries && Array.isArray(sentSeries.values) && sentSeries.values.some(function (v) {
+                            return parseOptionalNumber(v) !== null;
+                        })) ||
+                        (storySeries && Array.isArray(storySeries.values) && storySeries.values.some(function (v) {
+                            var n = parseOptionalNumber(v);
+                            return n !== null && n > 0;
+                        }))
+                    )
+                );
+                var hasData = nextPayload.has_data !== undefined ? Boolean(nextPayload.has_data) : inferredHasData;
+
+                if (!hasData) {
+                    if (chartPanel) chartPanel.hidden = true;
+                    if (emptyPanel) emptyPanel.hidden = false;
+                    if (emptyTextNode && nextPayload.empty_message) {
+                        emptyTextNode.textContent = String(nextPayload.empty_message);
+                    }
+                    container.innerHTML = "";
+                    lastSize = "0x0";
+                    if (liveStatusNode) {
+                        liveStatusNode.textContent = String(
+                            nextPayload.empty_message || "Belum ada data grafik untuk periode ini."
+                        );
+                    }
+                    return;
+                }
+
+                if (emptyPanel) emptyPanel.hidden = true;
+                if (chartPanel) chartPanel.hidden = false;
+                lastSize = "";
+                render();
+                if (liveStatusNode) {
+                    liveStatusNode.textContent = String(
+                        chartData.aria_label || nextPayload.aria_label || "Grafik diperbarui."
+                    );
+                }
+            }
+
+            function selectRange(targetRange) {
+                var rangeKey = String(targetRange || "").trim().toUpperCase();
+                if (!rangeKey || !endpoint || typeof window.fetch !== "function") return;
+                if (rangeKey === state.committedRange && !state.hasError && !state.controller) return;
+
+                if (state.controller) {
+                    state.controller.abort();
+                }
+
+                var controller = typeof window.AbortController === "function" ? new window.AbortController() : null;
+                state.controller = controller;
+                var reqSeq = ++state.requestSeq;
+
+                setActiveButton(rangeKey);
+                if (errorNode) {
+                    errorNode.hidden = true;
+                    errorNode.textContent = "";
+                }
+                card.setAttribute("aria-busy", "true");
+                card.classList.add("is-loading");
+
+                var separator = endpoint.indexOf("?") === -1 ? "?" : "&";
+                var url = endpoint + separator + "range=" + encodeURIComponent(rangeKey);
+
+                window.fetch(url, {
+                    method: "GET",
+                    headers: {
+                        "X-Requested-With": "XMLHttpRequest",
+                        "Accept": "application/json"
+                    },
+                    credentials: "same-origin",
+                    signal: controller ? controller.signal : undefined
+                }).then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("HTTP " + response.status);
+                    }
+                    return response.json();
+                }).then(function (json) {
+                    if (reqSeq !== state.requestSeq) return;
+                    state.controller = null;
+                    state.hasError = false;
+                    card.setAttribute("aria-busy", "false");
+                    card.classList.remove("is-loading");
+                    applyPayload(json);
+                }).catch(function (error) {
+                    if ((error && error.name === "AbortError") || reqSeq !== state.requestSeq) {
+                        return;
+                    }
+                    state.controller = null;
+                    state.hasError = true;
+                    card.setAttribute("aria-busy", "false");
+                    card.classList.remove("is-loading");
+                    setActiveButton(state.committedRange);
+
+                    var msg = "Gagal memuat data periode grafik.";
+                    if (errorNode) {
+                        errorNode.textContent = msg;
+                        errorNode.hidden = false;
+                    }
+                    if (liveStatusNode) {
+                        liveStatusNode.textContent = msg;
+                    }
+                });
+            }
+
+            if (periodButtons.length) {
+                periodButtons.forEach(function (btn, btnIdx) {
+                    btn.addEventListener("click", function (event) {
+                        event.preventDefault();
+                        selectRange(buttonRange(btn));
+                    });
+
+                    btn.addEventListener("keydown", function (event) {
+                        var nextIdx = -1;
+                        if (event.key === "ArrowRight") {
+                            nextIdx = (btnIdx + 1) % periodButtons.length;
+                        } else if (event.key === "ArrowLeft") {
+                            nextIdx = (btnIdx - 1 + periodButtons.length) % periodButtons.length;
+                        } else if (event.key === "Home") {
+                            nextIdx = 0;
+                        } else if (event.key === "End") {
+                            nextIdx = periodButtons.length - 1;
+                        }
+                        if (nextIdx !== -1) {
+                            event.preventDefault();
+                            periodButtons[nextIdx].focus();
+                        }
+                    });
+                });
+            }
+
+            if (state.payload && state.payload.has_data !== false && (!chartPanel || !chartPanel.hidden)) {
+                render();
+            }
+
+            rerenders.push(function () {
+                if (state.payload && state.payload.has_data !== false && (!chartPanel || !chartPanel.hidden)) {
+                    scheduleRender();
+                }
+            });
 
             if (window.ResizeObserver) {
                 var observer = new ResizeObserver(function () {
+                    if (chartPanel && chartPanel.hidden) return;
                     var nextSize = container.clientWidth + "x" + container.clientHeight;
                     if (nextSize === lastSize) return;
                     lastSize = nextSize;
@@ -1545,7 +2009,9 @@
                 lastSize = container.clientWidth + "x" + container.clientHeight;
                 observer.observe(container);
             } else {
-                window.addEventListener("resize", scheduleRender);
+                window.addEventListener("resize", function () {
+                    if (!chartPanel || !chartPanel.hidden) scheduleRender();
+                });
             }
         });
 
